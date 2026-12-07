@@ -98,24 +98,23 @@ var Categories = []CategoryDef{
 		{Name: "get-roles", ReadOnly: true, Topic: "Pick the pings you actually want."},
 		{Name: "introductions", Open: true, Topic: "Tell us your handle and what you like doing in the verse."},
 	}},
-	{Name: "💬 THE LOUNGE", Access: Members, Channels: []ChannelDef{
+	{Name: "💬 THE LOUNGE", Access: Public, Channels: []ChannelDef{
 		{Name: "general-chat"}, {Name: "memes-and-clips"}, {Name: "off-topic"},
 		{Name: "pets-and-food"}, {Name: "bot-commands"},
 	}},
-	{Name: "🚀 STAR CITIZEN", Access: Junkies, Channels: []ChannelDef{
+	{Name: "🚀 STAR CITIZEN", Access: Public, Channels: []ChannelDef{
 		{Name: "sc-chat"}, {Name: "looking-for-crew"}, {Name: "patch-news"}, {Name: "tips-and-help"},
 		{Name: "ship-showcase"}, {Name: "screenshots"}, {Name: "trading-and-routes"},
 		{Name: "bounties-and-combat"}, {Name: "mining-and-salvage"}, {Name: "exploration-and-lore"},
 	}},
-	{Name: "🗓️ EVENTS", Access: Members, Channels: []ChannelDef{
+	{Name: "🗓️ EVENTS", Access: Public, Channels: []ChannelDef{
 		{Name: "event-calendar", ReadOnly: true},
 		{Name: "game-night-planning"}, {Name: "event-recaps"},
 	}},
-	{Name: "🎮 OTHER GAMES", Access: Members, Channels: []ChannelDef{
+	{Name: "🎮 OTHER GAMES", Access: Public, Channels: []ChannelDef{
 		{Name: "other-games-chat"}, {Name: "looking-for-group"},
 	}},
-	// Voice access wasn't specified; Members (Guest + Star Junkie + staff) matches the lounge.
-	{Name: "🔊 VOICE", Access: Members, Channels: []ChannelDef{
+	{Name: "🔊 VOICE", Access: Public, Channels: []ChannelDef{
 		{Name: "🛰️ Main Hangar", Kind: Voice},
 		{Name: "🚀 Fleet Ops 1", Kind: Voice},
 		{Name: "🚀 Fleet Ops 2", Kind: Voice},
