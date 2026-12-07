@@ -5,3 +5,4 @@ data/
 bot
 bot.exe
 .idea/
+*.exe~
