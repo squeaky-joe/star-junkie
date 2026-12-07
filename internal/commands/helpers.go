@@ -6,7 +6,7 @@ import (
 
 	"github.com/bwmarrin/discordgo"
 
-	"github.com/starjunkies/bot/internal/db"
+	"github.com/squeaky-joe/star-junkie/internal/db"
 )
 
 // RoleID returns the ID /setup recorded for a role key ("guest", "junkie", "copilot", ...), or "".

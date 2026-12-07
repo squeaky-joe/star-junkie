@@ -5,10 +5,28 @@ services:
     env_file: .env
     environment:
       DB_PATH: /data/bot.db
+      # Music (/play, /skip, /pause, /stop, /queue) talks to the lavalink service below.
+      LAVALINK_ADDRESS: lavalink:2333
+      LAVALINK_PASSWORD: ${LAVALINK_PASSWORD:-youshallnotpass}
     volumes:
       - botdata:/data
       # Edit the .md files on the host, no rebuild needed. Writable because the bot keeps ships.json (its ship cache) here.
       - ./content:/content
 
+  # Audio server for the music commands. Only reachable from the bot (no published port), so the default
+  # password is fine; set LAVALINK_PASSWORD in .env if you ever expose it.
+  lavalink:
+    image: ghcr.io/lavalink-devs/lavalink:4-alpine
+    restart: unless-stopped
+    environment:
+      JAVA_TOOL_OPTIONS: -Xmx1G
+      LAVALINK_SERVER_PASSWORD: ${LAVALINK_PASSWORD:-youshallnotpass}
+      # YouTube is handled by this plugin; the built-in YouTube source no longer works.
+      LAVALINK_SERVER_SOURCES_YOUTUBE: "false"
+      LAVALINK_PLUGINS_0_DEPENDENCY: dev.lavalink.youtube:youtube-plugin:1.18.2
+    volumes:
+      - lavalinkplugins:/opt/Lavalink/plugins # keeps the downloaded plugin between restarts
+
 volumes:
   botdata:
+  lavalinkplugins:

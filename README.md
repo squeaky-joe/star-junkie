@@ -22,6 +22,8 @@ Custom Discord bot for the Star Junkies Star Citizen org. Slash commands and com
 
 10. Fun: `/lfc` (crew call with Join/Leave buttons), `/ship` (autocomplete lookup), `/roll`, `/coinflip`, `/verse-fortune`, `/history`, `/charter`, `/manifesto`, `/rules`.
 
+11. Music: `/play` (name or link), `/skip`, `/pause`, `/stop`, `/queue`. You have to be in a voice channel to use them, and anyone can. Music plays through a [Lavalink](https://lavalink.dev) server, which both compose files already include (a `lavalink` service the bot reaches at `lavalink:2333`), with the YouTube plugin loaded from environment variables. The bot needs **Connect** and **Speak** in voice channels (the channels `/setup` makes already grant this). Set `LAVALINK_PASSWORD` in `.env` to change the default password. Running the bot outside Docker: start any Lavalink v4 node with the [YouTube plugin](https://github.com/lavalink-devs/youtube-source) and set `LAVALINK_ADDRESS=host:port` and `LAVALINK_PASSWORD` (and `LAVALINK_SECURE=true` for TLS). With no `LAVALINK_ADDRESS` the music commands simply don't exist. If Lavalink is still starting the bot keeps retrying every 10 seconds, and `/play` says the music server isn't connected until it is.
+
 Ship data for `/ship` comes from the [Star Citizen Wiki API](https://api.star-citizen.wiki/developers) (credited in each embed). The bot downloads the full list every 12 hours (about 15 MB, ~15 seconds), keeps it in memory and saves it to `content/ships.json`, so commands never hit the API and a restart within 12 hours loads from the file instead of downloading again. If the API is down, the last saved list keeps working. Don't hand-edit `ships.json`; the bot overwrites it. Set `SHIP_API_URL=off` to stop updating it and use the file as-is. The content folder must be writable by the bot for the cache to save (if it isn't, you get a log warning and the bot still works).
 
 Edit `content/history.md`, `charter.md`, `manifesto.md` and `rules.md` any time; the bot re-reads them on every use, no restart.
@@ -36,6 +38,7 @@ Enable **Community** in Server Settings first if you want the 🎙️ Town Hall 
 | Server Members | join/leave, auto-Guest, role-change logs | **Privileged**, enable it |
 | Message Content | anti-spam, message edit/delete logs | **Privileged**, enable it |
 | Guild Moderation (bans) | ban logs | none |
+| Guild Voice States | music: finding the voice channel the caller is in | none |
 
 ## Layout
 

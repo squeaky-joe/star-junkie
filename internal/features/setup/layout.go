@@ -5,7 +5,7 @@ import (
 
 	"github.com/bwmarrin/discordgo"
 
-	"github.com/starjunkies/bot/internal/commands"
+	"github.com/squeaky-joe/star-junkie/internal/commands"
 )
 
 // Everything /setup builds lives in this file. Edit the data, not the logic.

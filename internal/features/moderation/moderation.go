@@ -12,7 +12,7 @@ import (
 
 	"github.com/bwmarrin/discordgo"
 
-	"github.com/starjunkies/bot/internal/commands"
+	"github.com/squeaky-joe/star-junkie/internal/commands"
 )
 
 // marks remembers things the bot itself just did, so gateway events caused by them aren't logged twice.

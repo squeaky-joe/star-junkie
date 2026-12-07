@@ -15,6 +15,10 @@ type Config struct {
 
 	ContentDir string // CONTENT_DIR: editable history.md, charter.md, ships.json
 	ShipAPI    string // SHIP_API_URL: Star Citizen Wiki API base URL; "off" disables it
+
+	LavalinkAddress  string // LAVALINK_ADDRESS (host:port); empty disables the music commands
+	LavalinkPassword string // LAVALINK_PASSWORD
+	LavalinkSecure   bool   // LAVALINK_SECURE=true for wss/https
 }
 
 func Load() (Config, error) {
@@ -25,6 +29,10 @@ func Load() (Config, error) {
 		DBPath:  os.Getenv("DB_PATH"),
 
 		ContentDir: os.Getenv("CONTENT_DIR"),
+
+		LavalinkAddress:  os.Getenv("LAVALINK_ADDRESS"),
+		LavalinkPassword: os.Getenv("LAVALINK_PASSWORD"),
+		LavalinkSecure:   os.Getenv("LAVALINK_SECURE") == "true",
 	}
 	if c.ContentDir == "" {
 		c.ContentDir = "content"

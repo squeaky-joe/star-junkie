@@ -18,7 +18,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/starjunkies/bot/internal/commands"
+	"github.com/squeaky-joe/star-junkie/internal/commands"
 )
 
 // shipCredit is shown on every API-backed embed (the Wiki API asks to be credited).

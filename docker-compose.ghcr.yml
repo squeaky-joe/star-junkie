@@ -8,11 +8,31 @@ services:
     environment:
       DISCORD_TOKEN: ${DISCORD_TOKEN:?Put DISCORD_TOKEN=... in a .env file next to this one}
       GUILD_ID: ${GUILD_ID:-}
+      # Music (/play, /skip, /pause, /stop, /queue) talks to the lavalink service below.
+      # Remove these two lines (and the lavalink service) to run without music.
+      LAVALINK_ADDRESS: lavalink:2333
+      LAVALINK_PASSWORD: ${LAVALINK_PASSWORD:-youshallnotpass}
     volumes:
       - botdata:/data # the database; keep it, it holds applications, events and mod logs
       # Optional: customize /history, /charter, /manifesto and /rules by mounting your own copies.
       # Start from the files in this repo's content/ folder (the bot also caches ship data there).
       # - ./content:/content
 
+  # Audio server for the music commands. Only reachable from the bot (no published port), so the default
+  # password is fine; set LAVALINK_PASSWORD in .env if you ever expose it. Configured entirely through
+  # environment variables, so there is no application.yml to download.
+  lavalink:
+    image: ghcr.io/lavalink-devs/lavalink:4-alpine
+    restart: unless-stopped
+    environment:
+      JAVA_TOOL_OPTIONS: -Xmx1G
+      LAVALINK_SERVER_PASSWORD: ${LAVALINK_PASSWORD:-youshallnotpass}
+      # YouTube is handled by this plugin; the built-in YouTube source no longer works.
+      LAVALINK_SERVER_SOURCES_YOUTUBE: "false"
+      LAVALINK_PLUGINS_0_DEPENDENCY: dev.lavalink.youtube:youtube-plugin:1.18.2
+    volumes:
+      - lavalinkplugins:/opt/Lavalink/plugins # keeps the downloaded plugin between restarts
+
 volumes:
   botdata:
+  lavalinkplugins:

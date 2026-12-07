@@ -6,7 +6,7 @@ import (
 
 	"github.com/bwmarrin/discordgo"
 
-	"github.com/starjunkies/bot/internal/features/setup"
+	"github.com/squeaky-joe/star-junkie/internal/features/setup"
 )
 
 func TestPanelRows(t *testing.T) {

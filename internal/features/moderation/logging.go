@@ -9,8 +9,8 @@ import (
 
 	"github.com/bwmarrin/discordgo"
 
-	"github.com/starjunkies/bot/internal/commands"
-	"github.com/starjunkies/bot/internal/features/setup"
+	"github.com/squeaky-joe/star-junkie/internal/commands"
+	"github.com/squeaky-joe/star-junkie/internal/features/setup"
 )
 
 // AddHandlers hooks gateway events: server logging and anti-spam.
