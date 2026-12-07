@@ -19,6 +19,7 @@ import (
 	"github.com/squeaky-joe/star-junkie/internal/features/music"
 	"github.com/squeaky-joe/star-junkie/internal/features/onboarding"
 	"github.com/squeaky-joe/star-junkie/internal/features/setup"
+	"github.com/squeaky-joe/star-junkie/internal/features/wiki"
 )
 
 // Run connects, registers commands, and blocks until ctx is cancelled.
@@ -41,6 +42,7 @@ func Run(ctx context.Context, cfg config.Config, db *sql.DB, log *slog.Logger) e
 	applications.Register(reg, deps)
 	events.Register(reg, deps)
 	fun.Register(ctx, reg, deps)
+	wiki.Register(reg, deps)
 	moderation.Register(reg, deps)
 	moderation.AddHandlers(ctx, s, deps)
 	onboarding.AddHandlers(ctx, s, deps)
