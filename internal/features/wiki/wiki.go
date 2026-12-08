@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -32,13 +33,13 @@ type resource struct {
 }
 
 var resources = []resource{
-	{"item", "In-game item", "items", "query", []field{{"Maker", "manufacturer.name"}, {"Type", "type_label"}, {"Sub-type", "sub_type_label"}, {"Class", "classification_label"}, {"Size", "size"}, {"Grade", "grade"}, {"Mass", "mass"}, {"Rarity", "rarity"}, {"Craftable", "is_craftable"}}},
-	{"weapon", "FPS weapon", "weapons", "query", []field{{"Maker", "manufacturer.name"}, {"Type", "personal_weapon.type"}, {"Damage class", "personal_weapon.class"}, {"Magazine", "personal_weapon.magazine_size"}, {"Size", "size"}, {"Mass", "mass"}, {"Rarity", "rarity"}, {"Craftable", "is_craftable"}}},
-	{"armor", "Armor and clothing", "armor", "query", []field{{"Maker", "manufacturer.name"}, {"Slot", "classification_label"}, {"Size", "size"}, {"Mass", "mass"}, {"Rarity", "rarity"}, {"Craftable", "is_craftable"}}},
-	{"food", "Food and drink", "food", "query", []field{{"Maker", "manufacturer.name"}, {"Kind", "sub_type_label"}, {"Hunger", "food.nutrition.hunger"}, {"Mass", "mass"}}},
+	{"item", "In-game item", "items", "query", []field{{"Type", "type_label"}, {"Sub-type", "sub_type_label"}, {"Class", "classification_label"}, {"Size", "size"}, {"Grade", "grade"}, {"Mass", "mass"}, {"Rarity", "rarity"}, {"Craftable", "is_craftable"}}},
+	{"weapon", "FPS weapon", "weapons", "query", []field{{"Type", "personal_weapon.type"}, {"Damage class", "personal_weapon.class"}, {"Magazine", "personal_weapon.magazine_size"}, {"Size", "size"}, {"Mass", "mass"}, {"Rarity", "rarity"}, {"Craftable", "is_craftable"}}},
+	{"armor", "Armor and clothing", "armor", "query", []field{{"Slot", "classification_label"}, {"Size", "size"}, {"Mass", "mass"}, {"Rarity", "rarity"}, {"Craftable", "is_craftable"}}},
+	{"food", "Food and drink", "food", "query", []field{{"Kind", "sub_type_label"}, {"Hunger", "food.nutrition.hunger"}, {"Mass", "mass"}}},
 	{"commodity", "Commodity", "commodities", "query", []field{{"Group", "commodity_groups"}, {"Tier", "tier"}, {"Density (g/cc)", "density_g_per_cc"}, {"Box sizes (SCU)", "box_sizes_scu"}, {"Mineable", "is_mineable"}, {"Where", "locations"}}},
 	{"blueprint", "Crafting blueprint", "blueprints", "query", []field{{"Makes", "output_name"}, {"Craft time", "craft_time_label"}, {"Ingredients", "ingredients"}, {"Unlocked by default", "is_available_by_default"}, {"Missions that unlock it", "unlocking_missions_count"}}},
-	{"mission", "Mission", "missions", "title", []field{{"Giver", "mission_giver"}, {"Legality", "legality_label"}, {"Reward min", "reward_min"}, {"Reward max", "reward_max"}, {"Currency", "reward_currency"}, {"Combat", "has_combat"}, {"Hauling", "has_hauling"}, {"Cooldown", "cooldown_label"}, {"Systems", "star_systems"}}},
+	{"mission", "Mission", "missions", "title", []field{{"Giver", "mission_giver"}, {"Legality", "legality_label"}, {"Combat", "has_combat"}, {"Hauling", "has_hauling"}, {"Cooldown", "cooldown_label"}, {"Systems", "star_systems"}}},
 	{"location", "Location", "locations", "query", []field{{"System", "system"}, {"Parent", "parent.name"}, {"Type", "type.name"}, {"Jurisdiction", "jurisdiction"}, {"Affiliation", "affiliation"}, {"Missions here", "mission_count"}}},
 	{"planet", "Planet, moon or star", "celestial-objects", "name", []field{{"Designation", "designation"}, {"Type", "type"}, {"Kind", "sub_type.name"}, {"Affiliation", "affiliation.name"}, {"Habitable", "habitable"}, {"Size (km)", "size"}, {"Orbit period", "orbit_period"}, {"Population", "sensor.population"}, {"Economy", "sensor.economy"}, {"Danger", "sensor.danger"}}},
 	{"system", "Star system", "starsystems", "name", []field{{"Type", "type"}, {"Affiliation", "affiliation.name"}, {"Stars", "aggregated.stars"}, {"Planets", "aggregated.planets"}, {"Population", "aggregated.population"}, {"Economy", "aggregated.economy"}, {"Danger", "aggregated.danger"}}},
@@ -69,6 +70,9 @@ func format(v any) string {
 		if t == 0 {
 			return ""
 		}
+		if t == math.Trunc(t) && math.Abs(t) >= 1000 {
+			return group(int64(t))
+		}
 		return strconv.FormatFloat(t, 'f', -1, 64)
 	case bool:
 		if t {
@@ -90,6 +94,20 @@ func format(v any) string {
 		}
 	}
 	return ""
+}
+
+// group writes 12345 as "12,345".
+func group(n int64) string {
+	s := strconv.FormatInt(n, 10)
+	neg := strings.HasPrefix(s, "-")
+	s = strings.TrimPrefix(s, "-")
+	for i := len(s) - 3; i > 0; i -= 3 {
+		s = s[:i] + "," + s[i:]
+	}
+	if neg {
+		s = "-" + s
+	}
+	return s
 }
 
 // text reads a string or a {"en_EN": "..."} translation map.
@@ -184,24 +202,74 @@ func (c *client) getJSON(ctx context.Context, path string, out any) error {
 
 // ---- embeds ----
 
+// accent colors the embed by kind: gear teal, money and work orange, places and lore cream.
+func accent(sub string) int {
+	switch sub {
+	case "commodity", "blueprint", "mission":
+		return commands.ColorOrange
+	case "location", "planet", "system", "lore", "manufacturer":
+		return commands.ColorCream
+	}
+	return commands.ColorTeal
+}
+
+func httpsURL(v any) string {
+	if u, _ := v.(string); strings.HasPrefix(u, "https://") {
+		return u
+	}
+	return ""
+}
+
+// reward joins a mission's min/max payout into "12,000 – 20,000 aUEC".
+func reward(m map[string]any) string {
+	lo, hi := format(m["reward_min"]), format(m["reward_max"])
+	cur := format(m["reward_currency"])
+	if cur == "" {
+		cur = "aUEC"
+	}
+	switch {
+	case lo == "" && hi == "":
+		return ""
+	case lo == "" || lo == hi:
+		return strings.TrimSpace(hi+lo) + " " + cur
+	case hi == "":
+		return lo + " " + cur
+	}
+	return lo + " – " + hi + " " + cur
+}
+
 func embed(r resource, m map[string]any) *discordgo.MessageEmbed {
 	e := &discordgo.MessageEmbed{
-		Title: nameOf(m), Color: commands.ColorTeal, Footer: &discordgo.MessageEmbedFooter{Text: r.label + " · " + credit},
+		Title: nameOf(m), URL: httpsURL(m["web_url"]), Color: accent(r.sub),
+		Footer: &discordgo.MessageEmbedFooter{Text: r.label + " · " + credit},
+	}
+	if maker := format(get(m, "manufacturer.name")); maker != "" && r.sub != "manufacturer" {
+		e.Author = &discordgo.MessageEmbedAuthor{Name: maker}
+	}
+	if t, err := time.Parse(time.RFC3339, format(m["updated_at"])); err == nil {
+		e.Timestamp = t.UTC().Format(time.RFC3339) // shown by Discord as "last updated"
 	}
 	desc := text(m["description"])
 	if desc == "" {
 		desc = text(m["translations"])
 	}
 	e.Description = shorten(desc, 400)
-	for _, f := range r.fields {
-		if v := format(get(m, f.path)); v != "" && len(e.Fields) < 25 {
-			e.Fields = append(e.Fields, &discordgo.MessageEmbedField{Name: f.label, Value: shorten(v, 200), Inline: true})
+	add := func(name, v string) {
+		if v != "" && len(e.Fields) < 25 {
+			// Short values sit three to a row; long lists (ingredients, locations, tags) get the full width.
+			e.Fields = append(e.Fields, &discordgo.MessageEmbedField{Name: name, Value: shorten(v, 200), Inline: len([]rune(v)) <= 40})
 		}
+	}
+	if r.sub == "mission" {
+		add("Reward", reward(m))
+	}
+	for _, f := range r.fields {
+		add(f.label, format(get(m, f.path)))
 	}
 	if imgs, ok := m["images"].([]any); ok && len(imgs) > 0 {
 		if im, ok := imgs[0].(map[string]any); ok {
-			if u, _ := im["thumbnail_url"].(string); strings.HasPrefix(u, "https://") {
-				e.Thumbnail = &discordgo.MessageEmbedThumbnail{URL: u}
+			if u := httpsURL(im["thumbnail_url"]); u != "" {
+				e.Image = &discordgo.MessageEmbedImage{URL: u}
 			}
 		}
 	}
