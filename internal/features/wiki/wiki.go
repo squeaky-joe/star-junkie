@@ -1,6 +1,6 @@
 // Package wiki adds /wiki <thing> <name> for the in-game data in the Star Citizen Wiki API
-// (items, weapons, armor, food, commodities, blueprints, missions, locations, planets,
-// systems, lore, manufacturers), with live autocomplete. Ships stay with /ship.
+// (ships, items, weapons, armor, food, commodities, blueprints, missions, locations, planets,
+// systems, lore, manufacturers), with live autocomplete. Ships live in ships.go and ship_api.go.
 package wiki
 
 import (
@@ -229,37 +229,51 @@ func pick(rows []map[string]any, q string) map[string]any {
 
 // ---- command wiring ----
 
-func Register(r *commands.Registry, d commands.Deps) {
-	if d.ShipAPI == "" { // SHIP_API_URL=off turns every Wiki API feature off
-		return
-	}
+// ctx bounds the background ship-data refresh. With SHIP_API_URL=off only /wiki ship remains
+// (served from content/ships.json); every other subcommand needs the API.
+func Register(ctx context.Context, r *commands.Registry, d commands.Deps) {
+	ships := newShipSource(ctx, d)
+	apiOn := d.ShipAPI != ""
 	c := &client{base: strings.TrimRight(d.ShipAPI, "/"), http: &http.Client{Timeout: 20 * time.Second}, memo: map[string]entry{}}
 	byName := map[string]resource{}
 	noDM := false
 	minQ := 2
-	def := &discordgo.ApplicationCommand{Name: "wiki", Description: "Look up Star Citizen in-game data", DMPermission: &noDM}
-	for _, res := range resources {
-		byName[res.sub] = res
+	def := &discordgo.ApplicationCommand{Name: "wiki", Description: "Look up Star Citizen ships and in-game data", DMPermission: &noDM}
+	def.Options = append(def.Options, &discordgo.ApplicationCommandOption{
+		Type: discordgo.ApplicationCommandOptionSubCommand, Name: "ship", Description: "Ship",
+		Options: []*discordgo.ApplicationCommandOption{{
+			Type: discordgo.ApplicationCommandOptionString, Name: "name", Description: "Start typing a ship name",
+			Required: true, Autocomplete: true, MaxLength: 60,
+		}},
+	})
+	if apiOn {
+		for _, res := range resources {
+			byName[res.sub] = res
+			def.Options = append(def.Options, &discordgo.ApplicationCommandOption{
+				Type: discordgo.ApplicationCommandOptionSubCommand, Name: res.sub, Description: res.label,
+				Options: []*discordgo.ApplicationCommandOption{{
+					Type: discordgo.ApplicationCommandOptionString, Name: "name", Description: "Start typing a name",
+					Required: true, Autocomplete: true, MaxLength: 80,
+				}},
+			})
+		}
 		def.Options = append(def.Options, &discordgo.ApplicationCommandOption{
-			Type: discordgo.ApplicationCommandOptionSubCommand, Name: res.sub, Description: res.label,
+			Type: discordgo.ApplicationCommandOptionSubCommand, Name: "search", Description: "Search items, ships, locations, commodities, blueprints and missions at once",
 			Options: []*discordgo.ApplicationCommandOption{{
-				Type: discordgo.ApplicationCommandOptionString, Name: "name", Description: "Start typing a name",
-				Required: true, Autocomplete: true, MaxLength: 80,
+				Type: discordgo.ApplicationCommandOptionString, Name: "query", Description: "At least 2 characters", Required: true, MinLength: &minQ, MaxLength: 80,
 			}},
 		})
 	}
-	def.Options = append(def.Options, &discordgo.ApplicationCommandOption{
-		Type: discordgo.ApplicationCommandOptionSubCommand, Name: "search", Description: "Search items, ships, locations, commodities, blueprints and missions at once",
-		Options: []*discordgo.ApplicationCommandOption{{
-			Type: discordgo.ApplicationCommandOptionString, Name: "query", Description: "At least 2 characters", Required: true, MinLength: &minQ, MaxLength: 80,
-		}},
-	})
 
 	r.Add(commands.Command{
 		Def: def,
 		Handle: func(ctx context.Context, s *discordgo.Session, i *discordgo.InteractionCreate) {
 			sub := i.ApplicationCommandData().Options[0]
 			q := strings.TrimSpace(sub.Options[0].StringValue())
+			if sub.Name == "ship" {
+				shipReply(ctx, s, i, d, ships, q)
+				return
+			}
 			// Wiki lookups can outlast Discord's 3-second window, so acknowledge first.
 			if err := s.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{Type: discordgo.InteractionResponseDeferredChannelMessageWithSource}); err != nil {
 				return
@@ -303,7 +317,12 @@ func Register(r *commands.Registry, d commands.Deps) {
 		Autocomplete: func(ctx context.Context, s *discordgo.Session, i *discordgo.InteractionCreate) {
 			var choices []*discordgo.ApplicationCommandOptionChoice
 			sub := i.ApplicationCommandData().Options[0]
-			if res, ok := byName[sub.Name]; ok && len(sub.Options) > 0 {
+			if sub.Name == "ship" && len(sub.Options) > 0 {
+				names, _ := ships.Suggest(ctx, sub.Options[0].StringValue(), 25)
+				for _, n := range names {
+					choices = append(choices, &discordgo.ApplicationCommandOptionChoice{Name: n, Value: n})
+				}
+			} else if res, ok := byName[sub.Name]; ok && len(sub.Options) > 0 {
 				if q := strings.TrimSpace(sub.Options[0].StringValue()); len(q) >= 2 { // short queries match half the database
 					actx, cancel := context.WithTimeout(ctx, 2500*time.Millisecond) // Discord drops answers after 3s
 					rows, _ := c.list(actx, res, q)

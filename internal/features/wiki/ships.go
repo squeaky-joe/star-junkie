@@ -1,4 +1,4 @@
-package fun
+package wiki
 
 import (
 	"context"
@@ -173,55 +173,26 @@ func shipEmbed(s Ship) *discordgo.MessageEmbed {
 	return e
 }
 
-func registerShip(r *commands.Registry, d commands.Deps, src ShipSource) {
-	noDM := false
-	r.Add(commands.Command{
-		Def: &discordgo.ApplicationCommand{
-			Name: "ship", Description: "Look up a ship", DMPermission: &noDM,
-			Options: []*discordgo.ApplicationCommandOption{{
-				Type: discordgo.ApplicationCommandOptionString, Name: "name", Description: "Ship name",
-				Required: true, Autocomplete: true, MaxLength: 60,
-			}},
-		},
-		Handle: func(ctx context.Context, s *discordgo.Session, i *discordgo.InteractionCreate) {
-			q := i.ApplicationCommandData().Options[0].StringValue()
-			ship, ok, err := src.Find(ctx, q)
-			if err != nil {
-				d.Log.Error("ship lookup", "err", err)
-				_ = commands.Ephemeral(s, i, "My ship list isn't loaded yet. Try again in a minute, and if it keeps happening, ask a Founder.")
-				return
-			}
-			if !ok {
-				msg := fmt.Sprintf("I don't have %q in my ship list yet.", q)
-				if alts, _ := src.Suggest(ctx, q, 8); len(alts) > 0 {
-					msg = fmt.Sprintf("A few ships match %q. Which one? ", q) + strings.Join(alts, ", ")
-				}
-				_ = commands.Ephemeral(s, i, msg)
-				return
-			}
-			_ = s.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{
-				Type: discordgo.InteractionResponseChannelMessageWithSource,
-				Data: &discordgo.InteractionResponseData{
-					Embeds: []*discordgo.MessageEmbed{shipEmbed(ship)}, AllowedMentions: &discordgo.MessageAllowedMentions{},
-				},
-			})
-		},
-		Autocomplete: func(ctx context.Context, s *discordgo.Session, i *discordgo.InteractionCreate) {
-			q := ""
-			for _, o := range i.ApplicationCommandData().Options {
-				if o.Focused {
-					q = o.StringValue()
-				}
-			}
-			names, _ := src.Suggest(ctx, q, 25)
-			choices := make([]*discordgo.ApplicationCommandOptionChoice, 0, len(names))
-			for _, n := range names {
-				choices = append(choices, &discordgo.ApplicationCommandOptionChoice{Name: n, Value: n})
-			}
-			_ = s.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{
-				Type: discordgo.InteractionApplicationCommandAutocompleteResult,
-				Data: &discordgo.InteractionResponseData{Choices: choices},
-			})
+// shipReply answers /wiki ship <name> from the ship source.
+func shipReply(ctx context.Context, s *discordgo.Session, i *discordgo.InteractionCreate, d commands.Deps, src ShipSource, q string) {
+	ship, ok, err := src.Find(ctx, q)
+	if err != nil {
+		d.Log.Error("ship lookup", "err", err)
+		_ = commands.Ephemeral(s, i, "My ship list isn't loaded yet. Try again in a minute, and if it keeps happening, ask a Founder.")
+		return
+	}
+	if !ok {
+		msg := fmt.Sprintf("I don't have %q in my ship list yet.", q)
+		if alts, _ := src.Suggest(ctx, q, 8); len(alts) > 0 {
+			msg = fmt.Sprintf("A few ships match %q. Which one? ", q) + strings.Join(alts, ", ")
+		}
+		_ = commands.Ephemeral(s, i, msg)
+		return
+	}
+	_ = s.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{
+		Type: discordgo.InteractionResponseChannelMessageWithSource,
+		Data: &discordgo.InteractionResponseData{
+			Embeds: []*discordgo.MessageEmbed{shipEmbed(ship)}, AllowedMentions: &discordgo.MessageAllowedMentions{},
 		},
 	})
 }

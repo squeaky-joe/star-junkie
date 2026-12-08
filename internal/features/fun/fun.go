@@ -1,4 +1,4 @@
-// Package fun: /roll /coinflip /verse-fortune, /history /charter, plus the LFC board and /ship (see lfc.go, ships.go).
+// Package fun: /roll /coinflip /verse-fortune, /history /charter, plus the LFC board (see lfc.go); ships are under /wiki ship.
 package fun
 
 import (
@@ -16,12 +16,11 @@ import (
 	"github.com/squeaky-joe/star-junkie/internal/commands"
 )
 
-// Register adds the commands. ctx bounds the background ship-data refresh.
-func Register(ctx context.Context, r *commands.Registry, d commands.Deps) {
+// Register adds the commands.
+func Register(r *commands.Registry, d commands.Deps) {
 	registerDice(r)
 	registerContent(r, d)
 	registerLFC(r, d)
-	registerShip(r, d, newShipSource(ctx, d))
 }
 
 // ---- dice, coin, fortune ----
