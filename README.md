@@ -59,6 +59,7 @@ No Go, no build. Create the bot in the Discord developer portal first (steps 1-4
 
 ```
 curl -O https://raw.githubusercontent.com/squeaky-joe/star-junkie/main/docker-compose.ghcr.yml
+mkdir -p lavalink && curl -o lavalink/application.yml https://raw.githubusercontent.com/squeaky-joe/star-junkie/main/lavalink/application.yml
 echo "DISCORD_TOKEN=your-token-here" > .env
 docker compose -f docker-compose.ghcr.yml up -d
 docker compose -f docker-compose.ghcr.yml logs -f

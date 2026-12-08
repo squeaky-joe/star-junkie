@@ -6,4 +6,6 @@ data/
 /bot
 /bot.exe
 .idea/
+lavalink/plugins/
+lavalink/logs/
 *.exe~
