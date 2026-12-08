@@ -304,9 +304,8 @@ func Register(ctx context.Context, r *commands.Registry, d commands.Deps) {
 	apiOn := d.ShipAPI != ""
 	c := &client{base: strings.TrimRight(d.ShipAPI, "/"), http: &http.Client{Timeout: 20 * time.Second}, memo: map[string]entry{}}
 	byName := map[string]resource{}
-	noDM := false
 	minQ := 2
-	def := &discordgo.ApplicationCommand{Name: "wiki", Description: "Look up Star Citizen ships and in-game data", DMPermission: &noDM}
+	def := &discordgo.ApplicationCommand{Name: "wiki", Description: "Look up Star Citizen ships and in-game data", Contexts: commands.GuildOnly}
 	def.Options = append(def.Options, &discordgo.ApplicationCommandOption{
 		Type: discordgo.ApplicationCommandOptionSubCommand, Name: "ship", Description: "Ship",
 		Options: []*discordgo.ApplicationCommandOption{{

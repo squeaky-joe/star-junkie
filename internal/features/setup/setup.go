@@ -14,13 +14,12 @@ import (
 
 func Register(r *commands.Registry, d commands.Deps) {
 	perm := int64(discordgo.PermissionAdministrator)
-	noDM := false
 	r.Add(commands.Command{
 		Def: &discordgo.ApplicationCommand{
 			Name:                     "setup",
 			Description:              "Build the Star Junkies server layout (admin only, safe to re-run)",
 			DefaultMemberPermissions: &perm,
-			DMPermission:             &noDM,
+			Contexts:                 commands.GuildOnly,
 			Options: []*discordgo.ApplicationCommandOption{{
 				Type:        discordgo.ApplicationCommandOptionBoolean,
 				Name:        "dry-run",

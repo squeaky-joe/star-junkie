@@ -90,7 +90,6 @@ func rsvpButtons(id int64) []discordgo.MessageComponent {
 }
 
 func Register(r *commands.Registry, d commands.Deps) {
-	noDM := false
 	strOpt := func(name, desc string, req bool, max int) *discordgo.ApplicationCommandOption {
 		return &discordgo.ApplicationCommandOption{Type: discordgo.ApplicationCommandOptionString, Name: name, Description: desc, Required: req, MaxLength: max}
 	}
@@ -104,7 +103,7 @@ func Register(r *commands.Registry, d commands.Deps) {
 
 	r.Add(commands.Command{
 		Def: &discordgo.ApplicationCommand{
-			Name: "event", Description: "Plan and RSVP to org events", DMPermission: &noDM,
+			Name: "event", Description: "Plan and RSVP to org events", Contexts: commands.GuildOnly,
 			Options: []*discordgo.ApplicationCommandOption{
 				sub("create", "Create an event",
 					strOpt("title", "Event name", true, 100), strOpt("date", date, true, 10), strOpt("time", clock, true, 10),

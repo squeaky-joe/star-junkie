@@ -18,6 +18,10 @@ const (
 	ColorTeal   = 0x3B9C9C
 )
 
+// GuildOnly keeps a slash command out of DMs. Set it as ApplicationCommand.Contexts
+// (it replaces the deprecated DMPermission: false).
+var GuildOnly = &[]discordgo.InteractionContextType{discordgo.InteractionContextGuild}
+
 // Deps is what feature handlers need.
 type Deps struct {
 	DB         *sql.DB

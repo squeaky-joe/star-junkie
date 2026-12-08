@@ -77,14 +77,13 @@ func lfcMembers(ctx context.Context, d commands.Deps, id int64) []string {
 }
 
 func registerLFC(r *commands.Registry, d commands.Deps) {
-	noDM := false
 	minSlots := 1.0
 	str := func(name, desc string, req bool, max int) *discordgo.ApplicationCommandOption {
 		return &discordgo.ApplicationCommandOption{Type: discordgo.ApplicationCommandOptionString, Name: name, Description: desc, Required: req, MaxLength: max}
 	}
 	r.Add(commands.Command{
 		Def: &discordgo.ApplicationCommand{
-			Name: "lfc", Description: "Post a looking-for-crew call", DMPermission: &noDM,
+			Name: "lfc", Description: "Post a looking-for-crew call", Contexts: commands.GuildOnly,
 			Options: []*discordgo.ApplicationCommandOption{
 				str("activity", "What are you up to? (hauling, mining, vibes...)", true, 60),
 				{Type: discordgo.ApplicationCommandOptionInteger, Name: "slots", Description: "How many crew seats are open (1-10)", Required: true, MinValue: &minSlots, MaxValue: 10},
