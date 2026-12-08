@@ -133,14 +133,13 @@ func summary(c spamCfg) string {
 
 func registerAntispam(r *commands.Registry, d commands.Deps) {
 	admin := int64(discordgo.PermissionAdministrator)
-	noDM := false
 	intOpt := func(name, desc string, min, max float64) *discordgo.ApplicationCommandOption {
 		return &discordgo.ApplicationCommandOption{Type: discordgo.ApplicationCommandOptionInteger, Name: name, Description: desc, MinValue: &min, MaxValue: max}
 	}
 	r.Add(commands.Command{
 		Def: &discordgo.ApplicationCommand{
 			Name: "antispam", Description: "Show or change the anti-spam settings (admin)",
-			DefaultMemberPermissions: &admin, DMPermission: &noDM,
+			DefaultMemberPermissions: &admin, Contexts: commands.GuildOnly,
 			Options: []*discordgo.ApplicationCommandOption{
 				{Type: discordgo.ApplicationCommandOptionBoolean, Name: "enabled", Description: "Turn the filter on or off"},
 				intOpt("repeats", "Identical messages that count as spam (2-20)", 2, 20),
