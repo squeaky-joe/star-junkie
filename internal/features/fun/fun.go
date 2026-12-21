@@ -1,4 +1,4 @@
-// Package fun: /roll /coinflip /verse-fortune, /history /charter, plus the LFC board and /ship (see lfc.go, ships.go).
+// Package fun: /roll /coinflip /verse-fortune, /history /charter, plus the LFC board (see lfc.go); ships are under /wiki ship.
 package fun
 
 import (
@@ -16,12 +16,11 @@ import (
 	"github.com/squeaky-joe/star-junkie/internal/commands"
 )
 
-// Register adds the commands. ctx bounds the background ship-data refresh.
-func Register(ctx context.Context, r *commands.Registry, d commands.Deps) {
+// Register adds the commands.
+func Register(r *commands.Registry, d commands.Deps) {
 	registerDice(r)
 	registerContent(r, d)
 	registerLFC(r, d)
-	registerShip(r, d, newShipSource(ctx, d))
 }
 
 // ---- dice, coin, fortune ----
@@ -118,10 +117,9 @@ var fortunes = []string{
 }
 
 func registerDice(r *commands.Registry) {
-	noDM := false
 	r.Add(commands.Command{
 		Def: &discordgo.ApplicationCommand{
-			Name: "roll", Description: "Roll some dice", DMPermission: &noDM,
+			Name: "roll", Description: "Roll some dice", Contexts: commands.GuildOnly,
 			Options: []*discordgo.ApplicationCommandOption{{
 				Type: discordgo.ApplicationCommandOptionString, Name: "dice", MaxLength: 16,
 				Description: "Like d20, 2d6 or 3d8+2 (default d20)",
@@ -142,14 +140,14 @@ func registerDice(r *commands.Registry) {
 		},
 	})
 	r.Add(commands.Command{
-		Def: &discordgo.ApplicationCommand{Name: "coinflip", Description: "Flip a coin", DMPermission: &noDM},
+		Def: &discordgo.ApplicationCommand{Name: "coinflip", Description: "Flip a coin", Contexts: commands.GuildOnly},
 		Handle: func(ctx context.Context, s *discordgo.Session, i *discordgo.InteractionCreate) {
 			side := map[int]string{0: "Heads", 1: "Tails"}[rand.IntN(2)]
 			_ = commands.Public(s, i, "🪙 **"+side+"**!")
 		},
 	})
 	r.Add(commands.Command{
-		Def: &discordgo.ApplicationCommand{Name: "verse-fortune", Description: "Get your fortune for the verse", DMPermission: &noDM},
+		Def: &discordgo.ApplicationCommand{Name: "verse-fortune", Description: "Get your fortune for the verse", Contexts: commands.GuildOnly},
 		Handle: func(ctx context.Context, s *discordgo.Session, i *discordgo.InteractionCreate) {
 			_ = s.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{
 				Type: discordgo.InteractionResponseChannelMessageWithSource,
@@ -179,7 +177,6 @@ func fit(s string) string {
 }
 
 func registerContent(r *commands.Registry, d commands.Deps) {
-	noDM := false
 	for _, c := range []struct{ name, file, title, desc string }{
 		{"history", "history.md", "📜 Star Junkies history", "Post the story of the org"},
 		{"charter", "charter.md", "📋 Star Junkies charter", "Post the org charter"},
@@ -187,7 +184,7 @@ func registerContent(r *commands.Registry, d commands.Deps) {
 		{"rules", "rules.md", "📌 Star Junkies rules", "Post the server rules"},
 	} {
 		r.Add(commands.Command{
-			Def: &discordgo.ApplicationCommand{Name: c.name, Description: c.desc, DMPermission: &noDM},
+			Def: &discordgo.ApplicationCommand{Name: c.name, Description: c.desc, Contexts: commands.GuildOnly},
 			Handle: func(ctx context.Context, s *discordgo.Session, i *discordgo.InteractionCreate) {
 				data, err := os.ReadFile(filepath.Join(d.ContentDir, c.file)) // fixed names only, never user input
 				if err != nil || strings.TrimSpace(string(data)) == "" {

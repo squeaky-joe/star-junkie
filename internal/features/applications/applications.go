@@ -15,10 +15,9 @@ import (
 )
 
 func Register(r *commands.Registry, d commands.Deps) {
-	noDM := false
 	r.Add(commands.Command{
 		Def: &discordgo.ApplicationCommand{
-			Name: "apply", Description: "Apply to become a Star Junkie", DMPermission: &noDM,
+			Name: "apply", Description: "Apply to become a Star Junkie", Contexts: commands.GuildOnly,
 		},
 		Handle: func(ctx context.Context, s *discordgo.Session, i *discordgo.InteractionCreate) {
 			openModal(ctx, s, i, d)

@@ -2,6 +2,9 @@ services:
   bot:
     build: .
     restart: unless-stopped
+    depends_on:
+      lavalink:
+        condition: service_healthy # start the bot once Lavalink accepts connections
     env_file: .env
     environment:
       DB_PATH: /data/bot.db
@@ -18,15 +21,19 @@ services:
   lavalink:
     image: ghcr.io/lavalink-devs/lavalink:4-alpine
     restart: unless-stopped
+    user: root # the plugins volume is created root-owned; the image's own user can't write the plugin jar into it
     environment:
       JAVA_TOOL_OPTIONS: -Xmx1G
-      LAVALINK_SERVER_PASSWORD: ${LAVALINK_PASSWORD:-youshallnotpass}
-      # YouTube is handled by this plugin; the built-in YouTube source no longer works.
-      LAVALINK_SERVER_SOURCES_YOUTUBE: "false"
-      LAVALINK_PLUGINS_0_DEPENDENCY: dev.lavalink.youtube:youtube-plugin:1.18.2
+      LAVALINK_SERVER_PASSWORD: ${LAVALINK_PASSWORD:-youshallnotpass} # overrides the password in application.yml
+    healthcheck: # /version needs the password and answers once the server is up
+      test: ["CMD-SHELL", "wget -q -O /dev/null --header \"Authorization: $$LAVALINK_SERVER_PASSWORD\" http://localhost:2333/version"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 20s
     volumes:
-      - lavalinkplugins:/opt/Lavalink/plugins # keeps the downloaded plugin between restarts
+      - ./lavalink/application.yml:/opt/Lavalink/application.yml:ro # port, plugins and sources live here
+      - ./lavalink/plugins:/opt/Lavalink/plugins # keeps the downloaded plugin between restarts
 
 volumes:
   botdata:
-  lavalinkplugins:

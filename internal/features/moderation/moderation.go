@@ -92,7 +92,6 @@ func record(ctx context.Context, d commands.Deps, guildID, userID, modID, action
 
 func Register(r *commands.Registry, d commands.Deps) {
 	mod := int64(discordgo.PermissionModerateMembers) // Co-Pilots have it; the runtime check is the real gate
-	noDM := false
 	user := func(desc string) *discordgo.ApplicationCommandOption {
 		return &discordgo.ApplicationCommandOption{Type: discordgo.ApplicationCommandOptionUser, Name: "user", Description: desc, Required: true}
 	}
@@ -103,7 +102,7 @@ func Register(r *commands.Registry, d commands.Deps) {
 
 	add := func(name, desc string, opts ...*discordgo.ApplicationCommandOption) {
 		r.Add(commands.Command{
-			Def: &discordgo.ApplicationCommand{Name: name, Description: desc, Options: opts, DefaultMemberPermissions: &mod, DMPermission: &noDM},
+			Def: &discordgo.ApplicationCommand{Name: name, Description: desc, Options: opts, DefaultMemberPermissions: &mod, Contexts: commands.GuildOnly},
 			Handle: func(ctx context.Context, s *discordgo.Session, i *discordgo.InteractionCreate) {
 				if name == "modlog" {
 					showModlog(ctx, s, i, d)

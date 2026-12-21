@@ -1,4 +1,4 @@
-package fun
+package wiki
 
 import (
 	"context"
@@ -93,8 +93,8 @@ type apiVehicle struct {
 	IsPowerSuit     bool      `json:"is_power_suit"`
 }
 
-// shorten collapses whitespace and cuts text to about n characters, preferring a sentence end.
-func shorten(s string, n int) string {
+// shortenSentence collapses whitespace and cuts text to about n characters, preferring a sentence end.
+func shortenSentence(s string, n int) string {
 	s = strings.Join(strings.Fields(s), " ")
 	r := []rune(s)
 	if len(r) <= n {
@@ -131,7 +131,7 @@ func (v apiVehicle) ship() Ship {
 		Name: strings.TrimSpace(v.Name), Manufacturer: v.Manufacturer.Name, Role: role, Size: capFirst(string(v.Size)),
 		CrewMin: v.Crew.Min.int(), CrewMax: v.Crew.Max.int(), CargoSCU: v.CargoCapacity.int(),
 		SCM: v.Speed.SCM.int(), MSRP: v.MSRP.int(), Status: string(v.Status),
-		Description: shorten(desc, 350), URL: v.WebURL, Credit: shipCredit,
+		Description: shortenSentence(desc, 350), URL: v.WebURL, Credit: shipCredit,
 	}
 }
 

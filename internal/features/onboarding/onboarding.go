@@ -18,7 +18,6 @@ import (
 func Register(r *commands.Registry, d commands.Deps) {
 	admin := int64(discordgo.PermissionAdministrator)
 	mod := int64(discordgo.PermissionModerateMembers) // Co-Pilots have it; runtime check is the real gate
-	noDM := false
 	userOpt := func(desc string) []*discordgo.ApplicationCommandOption {
 		return []*discordgo.ApplicationCommandOption{{
 			Type: discordgo.ApplicationCommandOptionUser, Name: "user", Description: desc, Required: true,
@@ -31,7 +30,7 @@ func Register(r *commands.Registry, d commands.Deps) {
 	r.Add(commands.Command{
 		Def: &discordgo.ApplicationCommand{
 			Name: "rolepanel", Description: "Post the ping-role buttons in #get-roles (admin)",
-			DefaultMemberPermissions: &admin, DMPermission: &noDM,
+			DefaultMemberPermissions: &admin, Contexts: commands.GuildOnly,
 		},
 		Handle: func(ctx context.Context, s *discordgo.Session, i *discordgo.InteractionCreate) {
 			postPanel(ctx, s, i, d)
@@ -40,7 +39,7 @@ func Register(r *commands.Registry, d commands.Deps) {
 	r.Add(commands.Command{
 		Def: &discordgo.ApplicationCommand{
 			Name: "promote", Description: "Make a Guest a Star Junkie", Options: userOpt("Who to promote"),
-			DefaultMemberPermissions: &mod, DMPermission: &noDM,
+			DefaultMemberPermissions: &mod, Contexts: commands.GuildOnly,
 		},
 		Handle: func(ctx context.Context, s *discordgo.Session, i *discordgo.InteractionCreate) {
 			move(ctx, s, i, d, "junkie", "guest", "promote", "is now a 🚀 Star Junkie. Welcome to the crew!")
@@ -49,7 +48,7 @@ func Register(r *commands.Registry, d commands.Deps) {
 	r.Add(commands.Command{
 		Def: &discordgo.ApplicationCommand{
 			Name: "demote", Description: "Move a Star Junkie back to Guest", Options: userOpt("Who to demote"),
-			DefaultMemberPermissions: &mod, DMPermission: &noDM,
+			DefaultMemberPermissions: &mod, Contexts: commands.GuildOnly,
 		},
 		Handle: func(ctx context.Context, s *discordgo.Session, i *discordgo.InteractionCreate) {
 			move(ctx, s, i, d, "guest", "junkie", "demote", "is back to 🛰️ Guest for now.")
@@ -58,7 +57,7 @@ func Register(r *commands.Registry, d commands.Deps) {
 	r.Add(commands.Command{
 		Def: &discordgo.ApplicationCommand{
 			Name: "config", Description: "Bot settings (admin)",
-			DefaultMemberPermissions: &admin, DMPermission: &noDM,
+			DefaultMemberPermissions: &admin, Contexts: commands.GuildOnly,
 			Options: []*discordgo.ApplicationCommandOption{{
 				Type: discordgo.ApplicationCommandOptionSubCommand, Name: "welcome-channel",
 				Description: "Where to welcome new members",

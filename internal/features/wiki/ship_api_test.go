@@ -1,4 +1,4 @@
-package fun
+package wiki
 
 import (
 	"context"
@@ -180,20 +180,20 @@ func TestTolerantTypes(t *testing.T) {
 }
 
 func TestShorten(t *testing.T) {
-	if shorten("  a   b\n c ", 50) != "a b c" {
+	if shortenSentence("  a   b\n c ", 50) != "a b c" {
 		t.Error("whitespace")
 	}
 	long := strings.Repeat("Word ", 30) + "end. " + strings.Repeat("More ", 60)
-	got := shorten(long, 200)
+	got := shortenSentence(long, 200)
 	if n := len([]rune(got)); n > 201 {
 		t.Errorf("too long: %d", n)
 	}
-	if got2 := shorten("One. Two. "+strings.Repeat("x", 300), 100); !strings.HasSuffix(got2, "…") && !strings.HasSuffix(got2, ".") {
+	if got2 := shortenSentence("One. Two. "+strings.Repeat("x", 300), 100); !strings.HasSuffix(got2, "…") && !strings.HasSuffix(got2, ".") {
 		t.Errorf("cut: %q", got2)
 	}
 }
 
-// Hits the real API (about 15 MB). Run with: SHIP_API_LIVE=1 go test ./internal/features/fun -run Live -v
+// Hits the real API (about 15 MB). Run with: SHIP_API_LIVE=1 go test ./internal/features/wiki -run Live -v
 func TestLiveAPI(t *testing.T) {
 	if os.Getenv("SHIP_API_LIVE") != "1" {
 		t.Skip("set SHIP_API_LIVE=1 to run against the real Star Citizen Wiki API")
