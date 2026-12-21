@@ -7,7 +7,7 @@ Custom Discord bot for the Star Junkies Star Citizen org. Slash commands and com
 1. Create an application at <https://discord.com/developers/applications>, add a **Bot**, copy the token.
 2. Copy `.env.example` to `.env` and set `DISCORD_TOKEN` (and `GUILD_ID` while developing).
 3. Invite the bot with scopes **`bot`** and **`applications.commands`** and these permissions:
-   Manage Roles, Manage Channels, Manage Server, Manage Events, Manage Messages, Kick Members, Ban Members, Moderate Members, View Audit Log, View Channels, Send Messages, Embed Links, Read Message History.
+   Manage Roles, Manage Channels, Manage Server, Manage Events, Manage Messages, Kick Members, Ban Members, Moderate Members, Move Members, View Audit Log, View Channels, Send Messages, Embed Links, Read Message History.
    (The easy route is Administrator.)
 4. In **Server Settings → Roles**, drag the bot's role to the **top**. It can only create and order roles below its own.
 5. Run it:
@@ -38,7 +38,7 @@ Enable **Community** in Server Settings first if you want the 🎙️ Town Hall 
 | Server Members | join/leave, auto-Guest, role-change logs | **Privileged**, enable it |
 | Message Content | anti-spam, message edit/delete logs | **Privileged**, enable it |
 | Guild Moderation (bans) | ban logs | none |
-| Guild Voice States | music: finding the voice channel the caller is in | none |
+| Guild Voice States | music: finding the voice channel the caller is in; temp voice: join/leave detection | none |
 
 ## Layout
 
