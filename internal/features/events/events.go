@@ -22,16 +22,19 @@ type event struct {
 	GuildID, Title, Desc                                      string
 	Start                                                     time.Time
 	PingRole, ChannelID, MessageID, NativeID, Creator, Status string
+	Repeat, RepeatTZ                                          string // recurring series ("" = one-off)
+	RepeatAnchor                                              int64  // unix start of the series' first occurrence
 }
 
-const eventCols = `id, guild_id, title, description, start_unix, ping_role_id, channel_id, message_id, native_id, creator_id, status`
+const eventCols = `id, guild_id, title, description, start_unix, ping_role_id, channel_id, message_id, native_id, creator_id, status, repeat, repeat_tz, repeat_anchor`
 
 type scanner interface{ Scan(...any) error }
 
-func scanEvent(sc scanner) (event, error) {
+// scanEvent reads eventCols; extra destinations receive any columns selected after them.
+func scanEvent(sc scanner, extra ...any) (event, error) {
 	var e event
 	var start int64
-	err := sc.Scan(&e.ID, &e.GuildID, &e.Title, &e.Desc, &start, &e.PingRole, &e.ChannelID, &e.MessageID, &e.NativeID, &e.Creator, &e.Status)
+	err := sc.Scan(append([]any{&e.ID, &e.GuildID, &e.Title, &e.Desc, &start, &e.PingRole, &e.ChannelID, &e.MessageID, &e.NativeID, &e.Creator, &e.Status, &e.Repeat, &e.RepeatTZ, &e.RepeatAnchor}, extra...)...)
 	e.Start = time.Unix(start, 0)
 	return e, err
 }
@@ -64,7 +67,7 @@ func renderEmbed(ev event, r map[string][]string) *discordgo.MessageEmbed {
 	}
 	e := &discordgo.MessageEmbed{
 		Title:       ev.Title,
-		Description: desc + "🗓️ " + timeTags(ev.Start),
+		Description: desc + "🗓️ " + timeTags(ev.Start) + repeatNote(ev),
 		Color:       commands.ColorTeal,
 		Footer:      &discordgo.MessageEmbedFooter{Text: "Event #" + strconv.FormatInt(ev.ID, 10)},
 	}
@@ -78,6 +81,13 @@ func renderEmbed(ev event, r map[string][]string) *discordgo.MessageEmbed {
 	}
 	e.Fields = []*discordgo.MessageEmbedField{field("✅ Going", r["going"]), field("🤔 Maybe", r["maybe"]), field("❌ Can't", r["no"])}
 	return e
+}
+
+func repeatNote(ev event) string {
+	if l := repeatLabel(ev.Repeat); l != "" {
+		return "\n🔁 Repeats " + l
+	}
+	return ""
 }
 
 func rsvpButtons(id int64) []discordgo.MessageComponent {
@@ -97,6 +107,10 @@ func Register(r *commands.Registry, d commands.Deps) {
 	sub := func(name, desc string, opts ...*discordgo.ApplicationCommandOption) *discordgo.ApplicationCommandOption {
 		return &discordgo.ApplicationCommandOption{Type: discordgo.ApplicationCommandOptionSubCommand, Name: name, Description: desc, Options: opts}
 	}
+	repeatOpt := func(desc string, extra ...*discordgo.ApplicationCommandOptionChoice) *discordgo.ApplicationCommandOption {
+		return &discordgo.ApplicationCommandOption{Type: discordgo.ApplicationCommandOptionString, Name: "repeat", Description: desc,
+			Choices: append([]*discordgo.ApplicationCommandOptionChoice{{Name: "Weekly", Value: repeatWeekly}, {Name: "Every 2 weeks", Value: repeatBiweekly}, {Name: "Monthly", Value: repeatMonthly}}, extra...)}
+	}
 	date := "Date, like 2026-12-05"
 	clock := "Time, like 20:00 or 8pm"
 	tz := "Time zone, like America/New_York (default: server setting)"
@@ -110,12 +124,19 @@ func Register(r *commands.Registry, d commands.Deps) {
 					strOpt("description", "What's the plan?", false, 1000), strOpt("timezone", tz, false, 64),
 					&discordgo.ApplicationCommandOption{Type: discordgo.ApplicationCommandOptionRole, Name: "ping-role", Description: "Role to ping (ping roles only)"},
 					&discordgo.ApplicationCommandOption{Type: discordgo.ApplicationCommandOptionBoolean, Name: "native", Description: "Also create a Discord Scheduled Event"},
+					repeatOpt("Repeat this event"),
 				),
 				sub("list", "Upcoming events"),
 				sub("edit", "Change an event", idOpt,
 					strOpt("title", "New name", false, 100), strOpt("description", "New description", false, 1000),
-					strOpt("date", date, false, 10), strOpt("time", clock, false, 10), strOpt("timezone", tz, false, 64)),
-				sub("cancel", "Cancel an event", idOpt),
+					strOpt("date", date, false, 10), strOpt("time", clock, false, 10), strOpt("timezone", tz, false, 64),
+					repeatOpt("Change how it repeats (none stops the series)", &discordgo.ApplicationCommandOptionChoice{Name: "Doesn't repeat", Value: "none"})),
+				sub("cancel", "Cancel an event (a repeating one stops repeating)", idOpt),
+				sub("config", "Reminder times and announce channel (Co-Pilot+)",
+					strOpt("reminders", "Minutes before start to remind RSVPs, like 60,10 (or off)", false, 40),
+					&discordgo.ApplicationCommandOption{Type: discordgo.ApplicationCommandOptionChannel, Name: "announce-channel", Description: "Also post reminders here", ChannelTypes: []discordgo.ChannelType{discordgo.ChannelTypeGuildText, discordgo.ChannelTypeGuildNews}},
+					&discordgo.ApplicationCommandOption{Type: discordgo.ApplicationCommandOptionBoolean, Name: "clear-announce", Description: "Stop posting reminders to the announce channel"},
+				),
 			},
 		},
 		Handle: func(ctx context.Context, s *discordgo.Session, i *discordgo.InteractionCreate) {
@@ -129,6 +150,8 @@ func Register(r *commands.Registry, d commands.Deps) {
 				edit(ctx, s, i, d, sc)
 			case "cancel":
 				cancel(ctx, s, i, d, sc)
+			case "config":
+				config(ctx, s, i, d, sc)
 			}
 		},
 	})
@@ -235,18 +258,14 @@ func create(ctx context.Context, s *discordgo.Session, i *discordgo.InteractionC
 	}
 
 	ev := event{GuildID: i.GuildID, Title: str(o, "title"), Desc: str(o, "description"), Start: start, PingRole: pingRole, ChannelID: ch, Creator: i.Member.User.ID, Status: "active"}
-	sent1h := 0
-	if start.Sub(now) <= time.Hour { // already inside the hour, skip the "1 hour" reminder
-		sent1h = 1
+	if rp := str(o, "repeat"); validRepeat(rp) {
+		ev.Repeat, ev.RepeatTZ, ev.RepeatAnchor = rp, loc.String(), start.Unix()
 	}
-	res, err := d.DB.ExecContext(ctx, `INSERT INTO events (guild_id, title, description, start_unix, ping_role_id, channel_id, creator_id, reminded_1h, created_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, ev.GuildID, ev.Title, ev.Desc, start.Unix(), pingRole, ch, ev.Creator, sent1h, now.Unix())
-	if err != nil {
+	if err := insertEvent(ctx, d, &ev, now); err != nil {
 		d.Log.Error("insert event", "err", err)
 		finish(s, i, "Couldn't save that event, try again in a bit.")
 		return
 	}
-	ev.ID, _ = res.LastInsertId()
 	opt := discordgo.WithContext(ctx)
 
 	note := ""
@@ -259,16 +278,7 @@ func create(ctx context.Context, s *discordgo.Session, i *discordgo.InteractionC
 		}
 	}
 
-	send := &discordgo.MessageSend{
-		Embeds:          []*discordgo.MessageEmbed{renderEmbed(ev, nil)},
-		Components:      rsvpButtons(ev.ID),
-		AllowedMentions: &discordgo.MessageAllowedMentions{},
-	}
-	if pingRole != "" {
-		send.Content = "<@&" + pingRole + ">"
-		send.AllowedMentions = &discordgo.MessageAllowedMentions{Roles: []string{pingRole}}
-	}
-	msg, err := s.ChannelMessageSendComplex(ch, send, opt)
+	msg, err := postEvent(ctx, s, ev)
 	if err != nil {
 		d.Log.Error("post event", "err", err)
 		_, _ = d.DB.ExecContext(ctx, `DELETE FROM events WHERE id = ?`, ev.ID)
@@ -279,7 +289,36 @@ func create(ctx context.Context, s *discordgo.Session, i *discordgo.InteractionC
 		return
 	}
 	_, _ = d.DB.ExecContext(ctx, `UPDATE events SET message_id = ?, native_id = ? WHERE id = ?`, msg.ID, ev.NativeID, ev.ID)
+	if ev.Repeat != "" {
+		note += "\n🔁 Repeats " + repeatLabel(ev.Repeat) + ". The next one is posted automatically once this one starts."
+	}
 	finish(s, i, fmt.Sprintf("Event #%d is up in <#%s> 🗓️%s", ev.ID, ch, note))
+}
+
+// insertEvent saves a new event (setting ev.ID) and records reminders already past
+// as sent, so a short-notice event doesn't ping the moment it's posted.
+func insertEvent(ctx context.Context, d commands.Deps, ev *event, now time.Time) error {
+	res, err := d.DB.ExecContext(ctx, `INSERT INTO events (guild_id, title, description, start_unix, ping_role_id, channel_id, creator_id, repeat, repeat_tz, repeat_anchor, created_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, ev.GuildID, ev.Title, ev.Desc, ev.Start.Unix(), ev.PingRole, ev.ChannelID, ev.Creator, ev.Repeat, ev.RepeatTZ, ev.RepeatAnchor, now.Unix())
+	if err != nil {
+		return err
+	}
+	ev.ID, _ = res.LastInsertId()
+	return markPastReminders(ctx, d, *ev, now)
+}
+
+// postEvent sends the calendar message (role ping + RSVP buttons) for ev.
+func postEvent(ctx context.Context, s *discordgo.Session, ev event) (*discordgo.Message, error) {
+	send := &discordgo.MessageSend{
+		Embeds:          []*discordgo.MessageEmbed{renderEmbed(ev, nil)},
+		Components:      rsvpButtons(ev.ID),
+		AllowedMentions: &discordgo.MessageAllowedMentions{},
+	}
+	if ev.PingRole != "" {
+		send.Content = "<@&" + ev.PingRole + ">"
+		send.AllowedMentions = &discordgo.MessageAllowedMentions{Roles: []string{ev.PingRole}}
+	}
+	return s.ChannelMessageSendComplex(ev.ChannelID, send, discordgo.WithContext(ctx))
 }
 
 func list(ctx context.Context, s *discordgo.Session, i *discordgo.InteractionCreate, d commands.Deps) {
@@ -293,7 +332,7 @@ func list(ctx context.Context, s *discordgo.Session, i *discordgo.InteractionCre
 	var b strings.Builder
 	for rows.Next() {
 		if ev, err := scanEvent(rows); err == nil {
-			fmt.Fprintf(&b, "**#%d** %s: %s\n", ev.ID, ev.Title, timeTags(ev.Start))
+			fmt.Fprintf(&b, "**#%d** %s: %s%s\n", ev.ID, ev.Title, timeTags(ev.Start), repeatNote(ev))
 		}
 	}
 	if b.Len() == 0 {
@@ -387,14 +426,31 @@ func edit(ctx context.Context, s *discordgo.Session, i *discordgo.InteractionCre
 		}
 		ev.Start, timeChanged = start, true
 	}
-	sent1h := 0
-	if time.Until(ev.Start) <= time.Hour {
-		sent1h = 1
+	// The series follows an edited time (its new wall clock becomes the pattern) or a changed repeat.
+	if rp := str(o, "repeat"); rp != "" {
+		if rp == "none" {
+			ev.Repeat = ""
+		} else if validRepeat(rp) {
+			ev.Repeat = rp
+		}
 	}
-	if _, err := d.DB.ExecContext(ctx, `UPDATE events SET title = ?, description = ?, start_unix = ?, reminded_1h = ?, reminded_start = 0 WHERE id = ?`,
-		ev.Title, ev.Desc, ev.Start.Unix(), sent1h, ev.ID); err != nil {
+	if ev.Repeat == "" {
+		ev.RepeatTZ, ev.RepeatAnchor = "", 0
+	} else if timeChanged || str(o, "repeat") != "" || ev.RepeatAnchor == 0 {
+		loc, _ := locFor(ctx, d, i.GuildID, str(o, "timezone"))
+		if loc == nil {
+			loc = time.UTC
+		}
+		ev.RepeatTZ, ev.RepeatAnchor = loc.String(), ev.Start.Unix()
+	}
+	if _, err := d.DB.ExecContext(ctx, `UPDATE events SET title = ?, description = ?, start_unix = ?, reminded_start = CASE WHEN ? THEN 0 ELSE reminded_start END, repeat = ?, repeat_tz = ?, repeat_anchor = ? WHERE id = ?`,
+		ev.Title, ev.Desc, ev.Start.Unix(), timeChanged, ev.Repeat, ev.RepeatTZ, ev.RepeatAnchor, ev.ID); err != nil {
 		_ = commands.Ephemeral(s, i, "Couldn't save that, try again.")
 		return
+	}
+	if timeChanged { // reminders re-arm for the new time
+		_, _ = d.DB.ExecContext(ctx, `DELETE FROM event_reminders WHERE event_id = ?`, ev.ID)
+		_ = markPastReminders(ctx, d, ev, time.Now())
 	}
 	syncMessage(ctx, s, d, ev)
 	if ev.NativeID != "" {
@@ -447,15 +503,72 @@ func rsvp(ctx context.Context, s *discordgo.Session, i *discordgo.InteractionCre
 	})
 }
 
-// ---- reminders ----
+// ---- reminders & recurrence ----
 
-// StartReminders runs the reminder loop until ctx is cancelled. Call after the session is open.
+const (
+	cfgReminders = "events.reminders"        // minutes before start, like "60,10" or "off"
+	cfgAnnounce  = "events.announce-channel" // optional extra channel for reminders
+)
+
+// guildOffsets returns the guild's reminder offsets in minutes (default 60 and 10).
+func guildOffsets(ctx context.Context, d commands.Deps, guildID string) []int {
+	v, _ := db.GetConfig(ctx, d.DB, guildID, cfgReminders)
+	if v == "" {
+		v = defaultOffsets
+	}
+	o, err := parseOffsets(v)
+	if err != nil {
+		o, _ = parseOffsets(defaultOffsets)
+	}
+	return o
+}
+
+// markPastReminders records every reminder whose moment has already passed as sent.
+func markPastReminders(ctx context.Context, d commands.Deps, ev event, now time.Time) error {
+	for _, o := range guildOffsets(ctx, d, ev.GuildID) {
+		if ev.Start.Sub(now) <= time.Duration(o)*time.Minute {
+			if _, err := claimReminder(ctx, d, ev.ID, o, now); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// claimReminder marks a reminder as sent; it reports true only for the caller that won the claim.
+func claimReminder(ctx context.Context, d commands.Deps, id int64, offset int, now time.Time) (bool, error) {
+	res, err := d.DB.ExecContext(ctx, `INSERT OR IGNORE INTO event_reminders (event_id, offset_min, sent_at) VALUES (?, ?, ?)`, id, offset, now.Unix())
+	if err != nil {
+		return false, err
+	}
+	n, _ := res.RowsAffected()
+	return n > 0, nil
+}
+
+func sentOffsets(ctx context.Context, d commands.Deps, id int64) map[int]bool {
+	out := map[int]bool{}
+	rows, err := d.DB.QueryContext(ctx, `SELECT offset_min FROM event_reminders WHERE event_id = ?`, id)
+	if err != nil {
+		return out
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var o int
+		if rows.Scan(&o) == nil {
+			out[o] = true
+		}
+	}
+	return out
+}
+
+// StartReminders runs the reminder and recurrence loop until ctx is cancelled. Call after the session is open.
 func StartReminders(ctx context.Context, s *discordgo.Session, d commands.Deps) {
 	go func() {
 		t := time.NewTicker(30 * time.Second)
 		defer t.Stop()
 		for {
 			remind(ctx, s, d)
+			spawnRecurring(ctx, s, d)
 			select {
 			case <-ctx.Done():
 				return
@@ -468,56 +581,66 @@ func StartReminders(ctx context.Context, s *discordgo.Session, d commands.Deps) 
 func remind(ctx context.Context, s *discordgo.Session, d commands.Deps) {
 	now := time.Now()
 	type due struct {
-		ev                event
-		sent1h, sentStart bool
+		ev        event
+		sentStart bool
 	}
 	var todo []due
 	// Collect first: the DB has a single connection, so rows must be closed before other queries.
-	rows, err := d.DB.QueryContext(ctx, `SELECT `+eventCols+`, reminded_1h, reminded_start FROM events
-		WHERE status = 'active' AND reminded_start = 0 AND start_unix <= ?`, now.Add(time.Hour).Unix())
+	rows, err := d.DB.QueryContext(ctx, `SELECT `+eventCols+`, reminded_start FROM events
+		WHERE status = 'active' AND reminded_start = 0 AND start_unix <= ?`, now.Add(maxOffsetMin*time.Minute).Unix())
 	if err != nil {
 		d.Log.Error("reminder query", "err", err)
 		return
 	}
 	for rows.Next() {
-		var ev event
-		var start int64
-		var a, b int
-		if err := rows.Scan(&ev.ID, &ev.GuildID, &ev.Title, &ev.Desc, &start, &ev.PingRole, &ev.ChannelID, &ev.MessageID, &ev.NativeID, &ev.Creator, &ev.Status, &a, &b); err == nil {
-			ev.Start = time.Unix(start, 0)
-			todo = append(todo, due{ev, a == 1, b == 1})
+		var b int
+		if ev, err := scanEvent(rows, &b); err == nil {
+			todo = append(todo, due{ev, b == 1})
 		}
 	}
 	rows.Close()
 
 	for _, t := range todo {
-		kind := reminderDue(t.ev.Start, now, t.sent1h, t.sentStart)
-		var q string
-		switch kind {
-		case "skip", "start":
-			q = `UPDATE events SET reminded_1h = 1, reminded_start = 1 WHERE id = ? AND reminded_start = 0`
-		case "1h":
-			q = `UPDATE events SET reminded_1h = 1 WHERE id = ? AND reminded_1h = 0`
-		default:
+		// Start / missed-start handling (pre-start reminders are handled below, so pretend "1h" is sent).
+		switch reminderDue(t.ev.Start, now, true, t.sentStart) {
+		case "start":
+			if res, err := d.DB.ExecContext(ctx, `UPDATE events SET reminded_start = 1 WHERE id = ? AND reminded_start = 0`, t.ev.ID); err == nil {
+				if n, _ := res.RowsAffected(); n > 0 {
+					sendReminder(ctx, s, d, t.ev, 0)
+				}
+			}
+			continue
+		case "skip":
+			_, _ = d.DB.ExecContext(ctx, `UPDATE events SET reminded_start = 1 WHERE id = ? AND reminded_start = 0`, t.ev.ID)
 			continue
 		}
-		res, err := d.DB.ExecContext(ctx, q, t.ev.ID)
-		if err != nil {
-			continue
+		send, mark := dueOffsets(t.ev.Start, now, guildOffsets(ctx, d, t.ev.GuildID), sentOffsets(ctx, d, t.ev.ID))
+		won := false
+		for _, o := range mark {
+			ok, err := claimReminder(ctx, d, t.ev.ID, o, now)
+			if err != nil {
+				won = false
+				break
+			}
+			if o == send {
+				won = ok
+			}
 		}
-		if n, _ := res.RowsAffected(); n == 0 || kind == "skip" {
-			continue
+		if won {
+			sendReminder(ctx, s, d, t.ev, send)
 		}
-		sendReminder(ctx, s, d, t.ev, kind)
 	}
 }
 
-func sendReminder(ctx context.Context, s *discordgo.Session, d commands.Deps, ev event, kind string) {
+// sendReminder pings RSVPed members (going and maybe) in the event channel and, if configured,
+// posts a copy in the announce channel. offset is minutes before start; 0 means "starting now".
+func sendReminder(ctx context.Context, s *discordgo.Session, d commands.Deps, ev event, offset int) {
 	r := rsvps(ctx, d, ev.ID)
 	users := append(slices.Clone(r["going"]), r["maybe"]...)
-	text := fmt.Sprintf("⏰ **%s** is starting now! <https://discord.com/channels/%s/%s/%s>", ev.Title, ev.GuildID, ev.ChannelID, ev.MessageID)
-	if kind == "1h" {
-		text = fmt.Sprintf("⏰ **%s** starts <t:%d:R>! <https://discord.com/channels/%s/%s/%s>", ev.Title, ev.Start.Unix(), ev.GuildID, ev.ChannelID, ev.MessageID)
+	link := fmt.Sprintf("<https://discord.com/channels/%s/%s/%s>", ev.GuildID, ev.ChannelID, ev.MessageID)
+	text := fmt.Sprintf("⏰ **%s** is starting now! %s", ev.Title, link)
+	if offset > 0 {
+		text = fmt.Sprintf("⏰ **%s** starts <t:%d:R>! %s", ev.Title, ev.Start.Unix(), link)
 	}
 	groups := chunk(users, 50)
 	if len(groups) == 0 {
@@ -537,7 +660,119 @@ func sendReminder(ctx context.Context, s *discordgo.Session, d commands.Deps, ev
 		}, discordgo.WithContext(ctx))
 		if err != nil {
 			d.Log.Warn("send reminder", "event", ev.ID, "err", err)
+			break
+		}
+	}
+	if ch, _ := db.GetConfig(ctx, d.DB, ev.GuildID, cfgAnnounce); ch != "" && ch != ev.ChannelID {
+		msg := &discordgo.MessageSend{Content: text, AllowedMentions: &discordgo.MessageAllowedMentions{}}
+		if ev.PingRole != "" {
+			msg.Content = "<@&" + ev.PingRole + "> " + text
+			msg.AllowedMentions = &discordgo.MessageAllowedMentions{Roles: []string{ev.PingRole}}
+		}
+		if _, err := s.ChannelMessageSendComplex(ch, msg, discordgo.WithContext(ctx)); err != nil {
+			d.Log.Warn("announce reminder", "event", ev.ID, "err", err)
+		}
+	}
+}
+
+// spawnRecurring creates the next occurrence of every repeating event that has started.
+// next_created is claimed first, so each occurrence spawns exactly one successor, even across restarts.
+func spawnRecurring(ctx context.Context, s *discordgo.Session, d commands.Deps) {
+	now := time.Now()
+	var todo []event
+	rows, err := d.DB.QueryContext(ctx, `SELECT `+eventCols+` FROM events
+		WHERE status = 'active' AND repeat != '' AND next_created = 0 AND start_unix <= ?`, now.Unix())
+	if err != nil {
+		d.Log.Error("recurrence query", "err", err)
+		return
+	}
+	for rows.Next() {
+		if ev, err := scanEvent(rows); err == nil {
+			todo = append(todo, ev)
+		}
+	}
+	rows.Close()
+
+	for _, ev := range todo {
+		res, err := d.DB.ExecContext(ctx, `UPDATE events SET next_created = 1 WHERE id = ? AND next_created = 0`, ev.ID)
+		if err != nil {
+			continue
+		}
+		if n, _ := res.RowsAffected(); n == 0 {
+			continue
+		}
+		loc, err := time.LoadLocation(ev.RepeatTZ)
+		if err != nil {
+			loc = time.UTC
+		}
+		anchor := ev.Start
+		if ev.RepeatAnchor != 0 {
+			anchor = time.Unix(ev.RepeatAnchor, 0)
+		}
+		next, ok := nextOccurrence(anchor, ev.Repeat, loc, now)
+		if !ok {
+			continue
+		}
+		nev := ev
+		nev.Start, nev.MessageID, nev.NativeID, nev.Status = next, "", "", "active"
+		if err := insertEvent(ctx, d, &nev, now); err != nil {
+			d.Log.Error("insert recurring event", "event", ev.ID, "err", err)
+			_, _ = d.DB.ExecContext(ctx, `UPDATE events SET next_created = 0 WHERE id = ?`, ev.ID)
+			continue
+		}
+		if ev.NativeID != "" {
+			if ne, err := s.GuildScheduledEventCreate(ev.GuildID, nativeParams(nev), discordgo.WithContext(ctx)); err == nil {
+				nev.NativeID = ne.ID
+			} else {
+				d.Log.Warn("native recurring event", "err", err)
+			}
+		}
+		msg, err := postEvent(ctx, s, nev)
+		if err != nil {
+			d.Log.Warn("post recurring event", "event", ev.ID, "err", err)
+			_, _ = d.DB.ExecContext(ctx, `DELETE FROM events WHERE id = ?`, nev.ID)
+			if nev.NativeID != "" {
+				_ = s.GuildScheduledEventDelete(ev.GuildID, nev.NativeID, discordgo.WithContext(ctx))
+			}
+			_, _ = d.DB.ExecContext(ctx, `UPDATE events SET next_created = 0 WHERE id = ?`, ev.ID)
+			continue
+		}
+		_, _ = d.DB.ExecContext(ctx, `UPDATE events SET message_id = ?, native_id = ? WHERE id = ?`, msg.ID, nev.NativeID, nev.ID)
+	}
+}
+
+// config shows or sets the reminder offsets and announce channel (staff only).
+func config(ctx context.Context, s *discordgo.Session, i *discordgo.InteractionCreate, d commands.Deps, sc *discordgo.ApplicationCommandInteractionDataOption) {
+	if !commands.IsStaff(ctx, d, i) {
+		_ = commands.Ephemeral(s, i, "Only Co-Pilots can change event settings 🔒")
+		return
+	}
+	o := optMap(sc.Options)
+	if v := str(o, "reminders"); v != "" {
+		offs, err := parseOffsets(v)
+		if err != nil {
+			_ = commands.Ephemeral(s, i, err.Error())
+			return
+		}
+		if err := db.SetConfig(ctx, d.DB, i.GuildID, cfgReminders, formatOffsets(offs)); err != nil {
+			_ = commands.Ephemeral(s, i, "Couldn't save that, try again.")
 			return
 		}
 	}
+	if ch := o["announce-channel"]; ch != nil {
+		if err := db.SetConfig(ctx, d.DB, i.GuildID, cfgAnnounce, ch.ChannelValue(nil).ID); err != nil {
+			_ = commands.Ephemeral(s, i, "Couldn't save that, try again.")
+			return
+		}
+	}
+	if c := o["clear-announce"]; c != nil && c.BoolValue() && o["announce-channel"] == nil {
+		_ = db.SetConfig(ctx, d.DB, i.GuildID, cfgAnnounce, "")
+	}
+	ann, _ := db.GetConfig(ctx, d.DB, i.GuildID, cfgAnnounce)
+	annText := "none"
+	if ann != "" {
+		annText = "<#" + ann + ">"
+	}
+	_ = commands.Ephemeral(s, i, fmt.Sprintf("**Event settings**\nReminders (minutes before start, plus a ping at the start): `%s`\nAnnounce channel: %s",
+		formatOffsets(guildOffsets(ctx, d, i.GuildID)), annText))
 }
