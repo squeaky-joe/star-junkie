@@ -115,6 +115,9 @@ func (t *tracker) onVoice(v *discordgo.VoiceStateUpdate) {
 	if v.GuildID == "" || v.UserID == t.s.State.User.ID {
 		return
 	}
+	if v.Member != nil && v.Member.User != nil && v.Member.User.Bot {
+		return // other bots (music, etc.) don't earn activity
+	}
 	now := time.Now()
 	cur, open := getSession(t.ctx, t.d, v.GuildID, v.UserID)
 	if open && cur.ChannelID == v.ChannelID {
