@@ -1,0 +1,19 @@
+name: test
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: docker
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod # also caches modules
+      - run: go build ./...
+      - run: go vet ./...
+      - run: go test ./...
