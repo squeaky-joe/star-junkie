@@ -16,7 +16,7 @@ Custom Discord bot for the Star Junkies Star Citizen org. Slash commands and com
 6. In Discord, run `/setup dry-run:true` to preview, then `/setup`. Re-running is safe; existing things are skipped.
 7. Run `/rolepanel` to post the ping-role buttons in #get-roles. Optional: `/config welcome-channel` (defaults to #general-chat).
 
-8. Set your default event time zone: `/config timezone America/New_York` (otherwise UTC). Then `/event create title date time` (e.g. `2026-12-05` `20:00` or `8pm`). Events show in everyone's local time; Star Junkies and staff can create them.
+8. Set your default event time zone: `/config timezone America/New_York` (otherwise UTC). Then `/event create title date time` (e.g. `2026-12-05` `20:00` or `8pm`). Events show in everyone's local time; Star Junkies and staff can create them. Add `repeat` (weekly, biweekly, monthly) to make a series; the next occurrence is posted automatically once the current one starts, and `/event cancel` stops the series. Members RSVP with the Going / Maybe / Can't buttons (live counts and names), and RSVPed members are pinged before the start (default 60 and 10 minutes, then at the start). Staff tune this with `/event config reminders:60,10 announce-channel:#channel`. `/event edit` and `/event cancel` are for the host or a Co-Pilot.
 
 9. Moderation (Co-Pilot+): `/warn`, `/timeout`, `/kick`, `/ban`, `/modlog`. Everything is logged to #server-logs. `/antispam` shows or tunes the filter (defaults: 5 identical messages in 15s, or 10+ mentions in one message; staff exempt; every removal is logged, and it does nothing if #server-logs doesn't exist).
 

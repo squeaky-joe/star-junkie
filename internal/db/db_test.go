@@ -14,7 +14,7 @@ func TestOpenMigrates(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, tbl := range []string{"guild_config", "mod_actions", "applications", "events", "event_rsvps", "lfc_posts", "lfc_members", "voice_settings", "temp_voice"} {
+		for _, tbl := range []string{"guild_config", "mod_actions", "applications", "events", "event_rsvps", "event_reminders", "lfc_posts", "lfc_members", "voice_settings", "temp_voice"} {
 			var n int
 			if err := d.QueryRow(`SELECT COUNT(*) FROM ` + tbl).Scan(&n); err != nil {
 				t.Errorf("table %s: %v", tbl, err)
@@ -34,5 +34,37 @@ func TestOpenMigrates(t *testing.T) {
 			t.Errorf("missing key = %q", v)
 		}
 		d.Close()
+	}
+}
+
+// 011 adds recurring columns with "not recurring" defaults and backfills the old 1-hour reminder flag.
+func TestEventExtrasMigration(t *testing.T) {
+	d, err := Open(filepath.Join(t.TempDir(), "bot.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	if _, err := d.Exec(`INSERT INTO events (guild_id, title, start_unix, creator_id, created_at, reminded_1h) VALUES ('g', 'old', 1, 'u', 1, 1)`); err != nil {
+		t.Fatal(err)
+	}
+	var repeat, tz string
+	var anchor, next int64
+	if err := d.QueryRow(`SELECT repeat, repeat_tz, repeat_anchor, next_created FROM events`).Scan(&repeat, &tz, &anchor, &next); err != nil {
+		t.Fatal(err)
+	}
+	if repeat != "" || tz != "" || anchor != 0 || next != 0 {
+		t.Errorf("defaults: %q %q %d %d", repeat, tz, anchor, next)
+	}
+	// Deleting the event cascades its reminder rows.
+	if _, err := d.Exec(`INSERT INTO event_reminders (event_id, offset_min, sent_at) VALUES (1, 60, 1)`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.Exec(`DELETE FROM events`); err != nil {
+		t.Fatal(err)
+	}
+	var n int
+	_ = d.QueryRow(`SELECT COUNT(*) FROM event_reminders`).Scan(&n)
+	if n != 0 {
+		t.Errorf("reminders not cascaded: %d", n)
 	}
 }
