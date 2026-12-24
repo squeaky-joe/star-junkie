@@ -16,6 +16,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/squeaky-joe/star-junkie/internal/commands"
@@ -336,4 +337,17 @@ func newShipSource(ctx context.Context, d commands.Deps) ShipSource {
 	a.cache = cache
 	go a.run(ctx)
 	return a
+}
+
+var shared atomic.Pointer[ShipSource] // set by Register so other features can reuse the in-memory ship list
+
+// ShipNames returns up to limit ship names matching q (empty q lists from the top), from the same
+// in-memory list /wiki uses. It returns nothing until wiki.Register has run.
+func ShipNames(ctx context.Context, q string, limit int) []string {
+	src := shared.Load()
+	if src == nil {
+		return nil
+	}
+	names, _ := (*src).Suggest(ctx, q, limit)
+	return names
 }

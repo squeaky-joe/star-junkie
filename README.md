@@ -26,6 +26,8 @@ Custom Discord bot for the Star Junkies Star Citizen org. Slash commands and com
 
 12. Activity and ranks: the bot counts each member's voice time, message totals (never the text) and event attendance (RSVP "going" on events that have started). `/activity me`, `/activity leaderboard`, and for staff `/rank suggest` (members meeting the thresholds for their next rank; suggestions only, it never changes roles) and `/activity config` (thresholds, window, excluded channels, exclude staff). The AFK channel never counts.
 
+13. Hangar: `/hangar add <ship> [quantity] [nickname]`, `/hangar remove`, `/hangar list [member]` track the ships each member owns (ship names autocomplete from the wiki ship list). `/fleet` shows the org's combined fleet (paginated) and `/who-owns <ship>` lists the members who own one.
+
 Ship data for `/wiki ship` comes from the [Star Citizen Wiki API](https://api.star-citizen.wiki/developers) (credited in each embed). The bot downloads the full list every 12 hours (about 15 MB, ~15 seconds), keeps it in memory and saves it to `content/ships.json`, so commands never hit the API and a restart within 12 hours loads from the file instead of downloading again. If the API is down, the last saved list keeps working. Don't hand-edit `ships.json`; the bot overwrites it. Set `SHIP_API_URL=off` to stop updating it and use the file as-is. The content folder must be writable by the bot for the cache to save (if it isn't, you get a log warning and the bot still works).
 
 Edit `content/history.md`, `charter.md`, `manifesto.md` and `rules.md` any time; the bot re-reads them on every use, no restart.

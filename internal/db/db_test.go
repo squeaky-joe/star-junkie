@@ -27,6 +27,7 @@ func TestOpenMigrates(t *testing.T) {
 			"temp_voice",
 			"activity_daily",
 			"voice_sessions",
+			"hangar_ships",
 		} {
 			var n int
 			if err := d.QueryRow(`SELECT COUNT(*) FROM ` + tbl).Scan(&n); err != nil {
