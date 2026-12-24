@@ -36,6 +36,8 @@ Ship data for `/wiki ship` comes from the [Star Citizen Wiki API](https://api.st
 
 Edit `content/history.md`, `charter.md`, `manifesto.md` and `rules.md` any time; the bot re-reads them on every use, no restart.
 
+To change the `#welcome` message later, edit `internal/features/setup/layout.go` and run `/welcome post` (Manage Server). It edits the existing post in place (or posts it if it's missing) and adopts the one `/setup` made, so you never need to delete the channel. Add `channel:` to put it somewhere else.
+
 Enable **Community** in Server Settings first if you want the 🎙️ Town Hall stage channel; otherwise it's skipped (re-run `/setup` after enabling).
 
 ## Intents

@@ -290,14 +290,9 @@ func run(ctx context.Context, s *discordgo.Session, d commands.Deps, guildID str
 	}
 
 	// ---- welcome + rules (only in channels created this run) ----
-	pairs := make([]string, 0, len(mention)*2)
-	for name, m := range mention {
-		pairs = append(pairs, "#{"+name+"}", m)
-	}
-	rpl := strings.NewReplacer(pairs...)
 	for _, p := range posts {
 		_, err := s.ChannelMessageSendComplex(p.id, &discordgo.MessageSend{
-			Embeds:          []*discordgo.MessageEmbed{{Title: p.p.Title, Description: rpl.Replace(p.p.Body), Color: embedColor}},
+			Embeds:          []*discordgo.MessageEmbed{postEmbed(*p.p, mention)},
 			AllowedMentions: &discordgo.MessageAllowedMentions{},
 		}, opt)
 		if err != nil {

@@ -43,6 +43,7 @@ func Run(ctx context.Context, cfg config.Config, db *sql.DB, log *slog.Logger) e
 	reg := commands.NewRegistry()
 	deps := commands.Deps{DB: db, Log: log, ContentDir: cfg.ContentDir, ShipAPI: cfg.ShipAPI}
 	setup.Register(reg, deps)
+	setup.RegisterWelcome(reg, deps)
 	onboarding.Register(reg, deps)
 	applications.Register(reg, deps)
 	events.Register(reg, deps)
