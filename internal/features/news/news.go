@@ -29,10 +29,10 @@ type Source struct {
 	Key, Name, URL string
 }
 
-// DefaultSources: RSI comm-links (news, patch notes, engineering posts) and the RSI platform status feed.
+// DefaultSources: the RSI platform status feed. RSI publishes no RSS feed for comm-links (the
+// /comm-link/rss URL serves an HTML page), so news and patch-note feeds are added with NEWS_SOURCES.
 func DefaultSources() []Source {
 	return []Source{
-		{Key: "comm-link", Name: "RSI Comm-Links", URL: "https://robertsspaceindustries.com/comm-link/rss"},
 		{Key: "status", Name: "RSI Platform Status", URL: "https://status.robertsspaceindustries.com/index.xml"},
 	}
 }
