@@ -15,6 +15,7 @@ import (
 	"github.com/squeaky-joe/star-junkie/internal/features/applications"
 	"github.com/squeaky-joe/star-junkie/internal/features/events"
 	"github.com/squeaky-joe/star-junkie/internal/features/fun"
+	"github.com/squeaky-joe/star-junkie/internal/features/hangar"
 	"github.com/squeaky-joe/star-junkie/internal/features/moderation"
 	"github.com/squeaky-joe/star-junkie/internal/features/music"
 	"github.com/squeaky-joe/star-junkie/internal/features/onboarding"
@@ -44,6 +45,7 @@ func Run(ctx context.Context, cfg config.Config, db *sql.DB, log *slog.Logger) e
 	events.Register(reg, deps)
 	fun.Register(reg, deps)
 	wiki.Register(ctx, reg, deps)
+	hangar.Register(reg, deps, wiki.ShipNames)
 	moderation.Register(reg, deps)
 	moderation.AddHandlers(ctx, s, deps)
 	onboarding.AddHandlers(ctx, s, deps)
