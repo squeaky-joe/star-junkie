@@ -30,6 +30,8 @@ Custom Discord bot for the Star Junkies Star Citizen org. Slash commands and com
 
 14. Ops planner (Star Junkies and staff): `/ops create <title> [date] [time]` posts an op to #event-calendar, `/ops ship-add` adds a ship (autocompleted) with seats by role (pilot, co-pilot, gunner, engineer, medic, marine, other), and members claim or release seats from the menus under the post. The host or a Co-Pilot can `/ops ship-remove`, `/ops close` (lock signups) or `/ops cancel`.
 
+15. News feed: `/news channel` (Manage Server) picks where Star Citizen news is posted, `/news latest`, `/news status`, `/news toggle <source>`. By default the bot polls the RSI platform status feed every 15 minutes (`NEWS_INTERVAL`). RSI has no comm-link RSS feed, so to follow news or patch notes set `NEWS_SOURCES="key|Name|url;..."` to any RSS/Atom feed you trust (`off` disables polling). It never reposts an item, and a source being down is just logged.
+
 Ship data for `/wiki ship` comes from the [Star Citizen Wiki API](https://api.star-citizen.wiki/developers) (credited in each embed). The bot downloads the full list every 12 hours (about 15 MB, ~15 seconds), keeps it in memory and saves it to `content/ships.json`, so commands never hit the API and a restart within 12 hours loads from the file instead of downloading again. If the API is down, the last saved list keeps working. Don't hand-edit `ships.json`; the bot overwrites it. Set `SHIP_API_URL=off` to stop updating it and use the file as-is. The content folder must be writable by the bot for the cache to save (if it isn't, you get a log warning and the bot still works).
 
 Edit `content/history.md`, `charter.md`, `manifesto.md` and `rules.md` any time; the bot re-reads them on every use, no restart.
