@@ -49,7 +49,7 @@ func Run(ctx context.Context, cfg config.Config, db *sql.DB, log *slog.Logger) e
 	fun.Register(reg, deps)
 	ops.Register(reg, deps)
 	wiki.Register(ctx, reg, deps)
-	hangar.Register(reg, deps, wiki.ShipNames)
+	hangar.Register(ctx, reg, s, deps, wiki.ShipNames)
 	moderation.Register(reg, deps)
 	moderation.AddHandlers(ctx, s, deps)
 	onboarding.AddHandlers(ctx, s, deps)

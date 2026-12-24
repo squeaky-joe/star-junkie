@@ -28,11 +28,16 @@ const (
 type h struct {
 	d     commands.Deps
 	names ShipNames
+	s     *discordgo.Session
+	board *board
 }
 
-// Register adds /hangar, /fleet and /who-owns.
-func Register(r *commands.Registry, d commands.Deps, names ShipNames) {
-	x := &h{d: d, names: names}
+// Register adds /hangar, /fleet, /who-owns and /fleetboard, and starts the board's background refresh.
+func Register(ctx context.Context, r *commands.Registry, s *discordgo.Session, d commands.Deps, names ShipNames) {
+	x := &h{d: d, names: names, s: s}
+	x.board = newBoard(x)
+	x.board.addCommand(r)
+	go x.board.loop(ctx)
 	str := func(name, desc string, req, auto bool) *discordgo.ApplicationCommandOption {
 		return &discordgo.ApplicationCommandOption{Type: discordgo.ApplicationCommandOptionString, Name: name, Description: desc, Required: req, Autocomplete: auto}
 	}
@@ -208,6 +213,7 @@ func (x *h) hangar(ctx context.Context, s *discordgo.Session, i *discordgo.Inter
 				fail(err)
 				return
 			}
+			x.board.poke(i.GuildID)
 			_ = commands.Ephemeral(s, i, fmt.Sprintf("Added **%s**. You now have **%d** in your hangar.", ship, total))
 			return
 		}
@@ -215,6 +221,9 @@ func (x *h) hangar(ctx context.Context, s *discordgo.Session, i *discordgo.Inter
 			q = 0 // no quantity = remove them all
 		}
 		left, had, err := removeShip(ctx, x.d.DB, i.GuildID, uid, ship, q)
+		if err == nil && had {
+			x.board.poke(i.GuildID)
+		}
 		switch {
 		case err != nil:
 			fail(err)
