@@ -12,6 +12,7 @@ import (
 
 	"github.com/squeaky-joe/star-junkie/internal/commands"
 	"github.com/squeaky-joe/star-junkie/internal/config"
+	"github.com/squeaky-joe/star-junkie/internal/features/activity"
 	"github.com/squeaky-joe/star-junkie/internal/features/applications"
 	"github.com/squeaky-joe/star-junkie/internal/features/events"
 	"github.com/squeaky-joe/star-junkie/internal/features/fun"
@@ -48,6 +49,7 @@ func Run(ctx context.Context, cfg config.Config, db *sql.DB, log *slog.Logger) e
 	moderation.AddHandlers(ctx, s, deps)
 	onboarding.AddHandlers(ctx, s, deps)
 	tempvoice.Register(ctx, reg, s, deps)
+	activity.Register(ctx, reg, s, deps)
 
 	s.AddHandler(func(s *discordgo.Session, i *discordgo.InteractionCreate) {
 		hctx, cancel := context.WithTimeout(ctx, 14*time.Minute) // interaction tokens last 15 min
