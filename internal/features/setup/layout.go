@@ -84,7 +84,8 @@ var Categories = []CategoryDef{
 			Title: "Welcome aboard, Star Junkie 🚀",
 			Body: "Star Junkies is a laid-back Star Citizen org, founded in 2956 (that's 2026-11-18 out here in the real world).\n\n" +
 				"No quotas, no pressure, no mandatory fleet nights. We just like hanging out, chilling, and flying together when it suits you.\n\n" +
-				"**Start here:**\n• Give the rules a quick read in #{rules}\n• Grab ping roles in #{get-roles}\n• Say hi in #{introductions}\n\nGlad you're here!"}},
+				"**Start here:**\n• Give the rules a quick read in #{rules}\n• Grab ping roles in #{get-roles}\n• Say hi in #{introductions}\n\n" +
+				"**Want to join the org?**\n• Request to join on RSI: " + commands.OrgURL + "\n• Then run `/apply` here in Discord so we know you've sent it\n\nGlad you're here!"}},
 		{Name: "rules", ReadOnly: true, Post: &Post{
 			Title: "The rules (short, we promise)",
 			Body: "**1. Be chill.** Be kind. We're here to relax.\n" +

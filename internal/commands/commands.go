@@ -18,6 +18,9 @@ const (
 	ColorTeal   = 0x3B9C9C
 )
 
+// OrgURL is the Star Junkies page on the RSI website, where people request to join the org.
+const OrgURL = "https://robertsspaceindustries.com/en/orgs/STARJUNKIE"
+
 // GuildOnly keeps a slash command out of DMs. Set it as ApplicationCommand.Contexts
 // (it replaces the deprecated DMPermission: false).
 var GuildOnly = &[]discordgo.InteractionContextType{discordgo.InteractionContextGuild}

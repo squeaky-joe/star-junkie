@@ -181,7 +181,8 @@ func onJoin(ctx context.Context, s *discordgo.Session, d commands.Deps, m *disco
 	if ch == "" {
 		return
 	}
-	text := fmt.Sprintf("Hey <@%s>, welcome to **Star Junkies** 🚀 You're a 🛰️ Guest for now. Say hi in introductions and hang out. No pressure, ever.", m.User.ID)
+	text := fmt.Sprintf("Hey <@%s>, welcome to **Star Junkies** 🚀 You're a 🛰️ Guest for now. Say hi in introductions and hang out. No pressure, ever.\n\n"+
+		"Want to join the org? Request to join on RSI (<%s>), then run `/apply` here so we know you've sent it.", m.User.ID, commands.OrgURL)
 	_, err := s.ChannelMessageSendComplex(ch, &discordgo.MessageSend{
 		Content:         text,
 		AllowedMentions: &discordgo.MessageAllowedMentions{Users: []string{m.User.ID}},
