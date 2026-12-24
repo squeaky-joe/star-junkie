@@ -301,6 +301,7 @@ func pick(rows []map[string]any, q string) map[string]any {
 // (served from content/ships.json); every other subcommand needs the API.
 func Register(ctx context.Context, r *commands.Registry, d commands.Deps) {
 	ships := newShipSource(ctx, d)
+	shared.Store(&ships)
 	apiOn := d.ShipAPI != ""
 	c := &client{base: strings.TrimRight(d.ShipAPI, "/"), http: &http.Client{Timeout: 20 * time.Second}, memo: map[string]entry{}}
 	byName := map[string]resource{}

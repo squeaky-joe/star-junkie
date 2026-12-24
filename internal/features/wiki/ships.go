@@ -6,11 +6,25 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"sync/atomic"
 
 	"github.com/bwmarrin/discordgo"
 
 	"github.com/squeaky-joe/star-junkie/internal/commands"
 )
+
+// shared is the ship source the wiki feature built, so other features (ops) can autocomplete ship names.
+var shared atomic.Pointer[ShipSource]
+
+// SuggestShips returns up to limit ship names matching q from the in-memory ship list (empty until /wiki is registered).
+func SuggestShips(ctx context.Context, q string, limit int) []string {
+	src := shared.Load()
+	if src == nil {
+		return nil
+	}
+	names, _ := (*src).Suggest(ctx, q, limit)
+	return names
+}
 
 type Ship struct {
 	Name         string `json:"name"`

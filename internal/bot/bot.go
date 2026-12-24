@@ -18,6 +18,7 @@ import (
 	"github.com/squeaky-joe/star-junkie/internal/features/moderation"
 	"github.com/squeaky-joe/star-junkie/internal/features/music"
 	"github.com/squeaky-joe/star-junkie/internal/features/onboarding"
+	"github.com/squeaky-joe/star-junkie/internal/features/ops"
 	"github.com/squeaky-joe/star-junkie/internal/features/setup"
 	"github.com/squeaky-joe/star-junkie/internal/features/tempvoice"
 	"github.com/squeaky-joe/star-junkie/internal/features/wiki"
@@ -43,6 +44,7 @@ func Run(ctx context.Context, cfg config.Config, db *sql.DB, log *slog.Logger) e
 	applications.Register(reg, deps)
 	events.Register(reg, deps)
 	fun.Register(reg, deps)
+	ops.Register(reg, deps)
 	wiki.Register(ctx, reg, deps)
 	moderation.Register(reg, deps)
 	moderation.AddHandlers(ctx, s, deps)
