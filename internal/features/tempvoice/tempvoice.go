@@ -34,11 +34,10 @@ type tv struct {
 // Register adds /voice setup, the panel buttons/modals, and the voice event handlers.
 func Register(ctx context.Context, r *commands.Registry, s *discordgo.Session, d commands.Deps) {
 	t := &tv{ctx: ctx, s: s, d: d}
-	noDM := false
 	perm := int64(discordgo.PermissionManageChannels)
 	r.Add(commands.Command{
 		Def: &discordgo.ApplicationCommand{
-			Name: "voice", Description: "Temporary voice channels", DMPermission: &noDM, DefaultMemberPermissions: &perm,
+			Name: "voice", Description: "Temporary voice channels", Contexts: commands.GuildOnly, DefaultMemberPermissions: &perm,
 			Options: []*discordgo.ApplicationCommandOption{{
 				Type: discordgo.ApplicationCommandOptionSubCommand, Name: "setup",
 				Description: "Pick (or create) the voice channel people join to get their own channel",
